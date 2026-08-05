@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "qmtfSumOor7G2t2S552gL": {
+      "name": "12306http",
+      "description": "",
+      "baseUrl": "http://localhost:8080/mcp-servers/12306http",
+      "command": "",
+      "args": [],
+      "env": {},
+      "isActive": true,
+      "type": "streamableHttp"
+    }
+  }
+}

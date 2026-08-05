@@ -1,0 +1,103 @@
+version: '3.8'
+
+services:
+  # DeepAgent 主服务
+  deepagent:
+    image: deepagent/deepagent:latest
+    container_name: deepagent-server
+    ports:
+      - "18800:18800"  # Agent API
+      - "18801:18801"  # MCP endpoint
+    environment:
+      # 模型配置
+      - MODEL_BASE_URL=${MODEL_BASE_URL:-https://ai-gateway.example.com/v1}
+      - MODEL_API_KEY=${MODEL_API_KEY:-dev-token-placeholder}
+      - MODEL_NAME=${MODEL_NAME:-enterprise-chat}
+      - MODEL_TIMEOUT=${MODEL_TIMEOUT:-60}
+      - MODEL_MAX_RETRIES=${MODEL_MAX_RETRIES:-3}
+      
+      # MCP 配置
+      - MCP_GATEWAY_URL=${MCP_GATEWAY_URL:-http://localhost:8080/mcp-servers/12306http}
+      - MCP_SERVICE_ID=${MCP_SERVICE_ID:-qmtfSumOor7G2t2S552gL}
+      - AGENT_RUNTIME_TOKEN=${AGENT_RUNTIME_TOKEN:-}
+      - APP_ID=${APP_ID:-deepagent-dev}
+      
+      # Trace 配置
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
+      - OTEL_SERVICE_NAME=${OTEL_SERVICE_NAME:-deepagent-dev}
+      - OTEL_SAMPLING_RATE=${OTEL_SAMPLING_RATE:-1.0}
+      
+      # 日志配置
+      - LOG_LEVEL=${LOG_LEVEL:-DEBUG}
+      - LOG_FORMAT=${LOG_FORMAT:-text}
+      
+      # 安全配置
+      - ENABLE_SENSITIVE_FILTER=${ENABLE_SENSITIVE_FILTER:-true}
+      - SENSITIVE_FIELDS=${SENSITIVE_FIELDS:-api_key,authorization,token,password,secret}
+    
+    volumes:
+      - ./config:/app/config:ro
+      - ./skills:/app/skills:ro
+      - ./AGENTS.md:/app/AGENTS.md:ro
+      - ./mcp.json:/app/mcp.json:ro
+      - agent-data:/app/data
+    
+    networks:
+      - deepagent-network
+    
+    restart: unless-stopped
+    
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:18800/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # 可选：本地沙箱服务
+  sandbox:
+    image: deepagent/sandbox:latest
+    container_name: deepagent-sandbox
+    ports:
+      - "18802:18802"
+    environment:
+      - SANDBOX_PORT=18802
+      - LOG_LEVEL=${LOG_LEVEL:-DEBUG}
+    
+    volumes:
+      - sandbox-data:/workspace
+    
+    networks:
+      - deepagent-network
+    
+    restart: unless-stopped
+    
+    # 沙箱服务可选，注释掉以禁用
+    profiles:
+      - sandbox
+
+  # 可选：OpenTelemetry Collector（用于本地开发）
+  otel-collector:
+    image: otel/opentelemetry-collector:latest
+    container_name: deepagent-otel
+    ports:
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+      - "55680:55680" # Legacy UI
+    volumes:
+      - ./config/otel-collector-config.yaml:/etc/otel-collector-config.yaml:ro
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    networks:
+      - deepagent-network
+    profiles:
+      - tracing
+
+volumes:
+  agent-data:
+    driver: local
+  sandbox-data:
+    driver: local
+
+networks:
+  deepagent-network:
+    driver: bridge
