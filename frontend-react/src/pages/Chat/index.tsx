@@ -1,11 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Input, Button, Select, Space, message, List, Typography, Tag } from 'antd';
-import { SendOutlined, RobotOutlined, UserOutlined, LoadingOutlined } from '@ant-design/icons';
+import { SendOutlined, RobotOutlined, UserOutlined, LoadingOutlined, PlusOutlined } from '@ant-design/icons';
 import { useSearchParams } from 'react-router-dom';
 import { chatApi, type StreamChunk } from '../../api/chat';
 import { appsApi } from '../../api/apps';
 import { sessionsApi } from '../../api/sessions';
-import type { App, Message } from '../../types';
+import type { App, Message, Session } from '../../types';
 
 const { TextArea } = Input;
 const { Text } = Typography;
@@ -24,15 +24,23 @@ const Chat: React.FC = () => {
   const [inputValue, setInputValue] = useState('');
   const [selectedApp, setSelectedApp] = useState<string>('');
   const [apps, setApps] = useState<App[]>([]);
+  const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(false);
   const [currentSessionId, setCurrentSessionId] = useState<string>(sessionIdFromUrl || '');
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  const appFromUrl = searchParams.get('app');
+
   useEffect(() => {
     loadApps();
     if (sessionIdFromUrl) {
+      // URL 指定了 session，直接加载该会话历史
       loadSessionHistory(sessionIdFromUrl);
+    } else {
+      // 未指定 session，默认加载最新一个会话及其历史记录
+      loadLatestSession();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionIdFromUrl]);
 
   useEffect(() => {
@@ -48,11 +56,55 @@ const Chat: React.FC = () => {
     }
   };
 
+  // 加载会话列表（按 updated_at 降序）
+  const loadSessions = async (appId?: string) => {
+    try {
+      const res = await sessionsApi.list({
+        app_id: appId || undefined,
+        status: 'active',
+        limit: 50,
+      });
+      const list = res.items || [];
+      // 前端兜底排序：按 updated_at 降序
+      list.sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+      setSessions(list);
+      return list;
+    } catch (error) {
+      console.error('Failed to load sessions:', error);
+      setSessions([]);
+      return [];
+    }
+  };
+
+  // 加载最新一个会话（后端按 updated_at 降序返回，取第一个）
+  const loadLatestSession = async () => {
+    try {
+      const list = await loadSessions(appFromUrl || undefined);
+      if (list.length > 0) {
+        const latest = list[0];
+        await loadSessionHistory(latest.id);
+      } else {
+        // 没有历史会话，默认选中第一个应用（或 URL 指定的应用）
+        const appsRes = await appsApi.list();
+        setApps(appsRes.items || []);
+        if (appFromUrl) {
+          setSelectedApp(appFromUrl);
+        } else if (appsRes.items?.length > 0) {
+          setSelectedApp(appsRes.items[0].id);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to load latest session:', error);
+    }
+  };
+
   const loadSessionHistory = async (sid: string) => {
     try {
       const session = await sessionsApi.get(sid);
       setSelectedApp(session.app_id);
       setCurrentSessionId(sid);
+      // 加载该应用下的会话列表（用于切换会话下拉框）
+      await loadSessions(session.app_id);
       const msgs = await sessionsApi.getMessages(sid);
       const chatMsgs: ChatMessage[] = msgs.map((m: Message) => ({
         role: m.role as 'user' | 'assistant' | 'system',
@@ -61,7 +113,30 @@ const Chat: React.FC = () => {
       setMessages(chatMsgs);
     } catch (error) {
       console.error('Failed to load session history:', error);
+      setMessages([]);
     }
+  };
+
+  // 切换应用：重新加载该应用的会话列表，并默认选中最新会话
+  const handleAppChange = async (appId: string) => {
+    setSelectedApp(appId);
+    setMessages([]);
+    setCurrentSessionId('');
+    const list = await loadSessions(appId);
+    if (list.length > 0) {
+      await loadSessionHistory(list[0].id);
+    }
+  };
+
+  // 切换会话：加载对应会话历史
+  const handleSessionChange = async (sid: string) => {
+    if (!sid) {
+      // 选择"新建会话"：清空当前消息和会话ID
+      setMessages([]);
+      setCurrentSessionId('');
+      return;
+    }
+    await loadSessionHistory(sid);
   };
 
   const scrollToBottom = () => {
@@ -175,16 +250,25 @@ const Chat: React.FC = () => {
     );
   };
 
+  // 格式化会话选项标签：会话ID前8位 + 更新时间
+  const formatSessionLabel = (s: Session) => {
+    const sid = s.id.slice(0, 8);
+    const updated = s.updated_at ? new Date(s.updated_at).toLocaleString('zh-CN', {
+      month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    }) : '';
+    return `${sid} · ${updated}`;
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <div style={{ marginBottom: 16 }}>
-        <Space>
+        <Space wrap>
           <Text strong>选择应用：</Text>
           <Select
-            style={{ width: 300 }}
+            style={{ width: 200 }}
             placeholder="选择应用"
-            value={selectedApp}
-            onChange={setSelectedApp}
+            value={selectedApp || undefined}
+            onChange={handleAppChange}
           >
             {apps.map(app => (
               <Select.Option key={app.id} value={app.id}>
@@ -192,8 +276,28 @@ const Chat: React.FC = () => {
               </Select.Option>
             ))}
           </Select>
+          <Text strong>选择会话：</Text>
+          <Select
+            style={{ width: 280 }}
+            placeholder="切换会话"
+            value={currentSessionId || undefined}
+            onChange={handleSessionChange}
+            notFoundContent="暂无会话"
+          >
+            <Select.Option value="">
+              <Space>
+                <PlusOutlined />
+                <Text type="secondary">新建会话</Text>
+              </Space>
+            </Select.Option>
+            {sessions.map(s => (
+              <Select.Option key={s.id} value={s.id}>
+                {formatSessionLabel(s)}
+              </Select.Option>
+            ))}
+          </Select>
           {currentSessionId && (
-            <Tag color="blue">会话: {currentSessionId.slice(0, 8)}</Tag>
+            <Tag color="blue">当前: {currentSessionId.slice(0, 12)}</Tag>
           )}
         </Space>
       </div>

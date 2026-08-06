@@ -34,6 +34,24 @@ _agent_app_id_var: contextvars.ContextVar[str] = contextvars.ContextVar(
 )
 
 
+def _bypass_proxy_for_endpoint(endpoint: str) -> None:
+    """Add the OTLP endpoint host to NO_PROXY so spans bypass system proxy.
+
+    grpcio and requests both honor HTTP_PROXY/HTTPS_PROXY env vars. When the
+    collector runs on localhost, the system proxy would intercept the export
+    request and silently drop the spans. This function extracts the host from
+    the endpoint and appends it to both NO_PROXY and no_proxy.
+    """
+    from urllib.parse import urlparse
+
+    parsed = urlparse(endpoint if "://" in endpoint else f"http://{endpoint}")
+    host = parsed.hostname or "127.0.0.1"
+    for var in ("NO_PROXY", "no_proxy"):
+        current = os.environ.get(var, "")
+        if host not in current.split(","):
+            os.environ[var] = f"{current},{host}" if current else host
+
+
 def set_business_context(
     run_id: str = "",
     platform: str = "",
@@ -111,6 +129,12 @@ class DeepAgentTracer:
             self.tracer = trace.get_tracer(__name__)
             self.propagator = TraceContextTextMapPropagator()
             return
+
+        # Bypass system proxy for OTLP export to local collector.
+        # grpcio and requests both honor HTTP_PROXY/HTTPS_PROXY env vars;
+        # without NO_PROXY, spans destined for 127.0.0.1:4317/4318 would be
+        # routed through the system proxy and silently dropped.
+        _bypass_proxy_for_endpoint(self.otlp_endpoint)
 
         # Initialize tracer provider with sampler
         resource = Resource.create({"service.name": service_name})
