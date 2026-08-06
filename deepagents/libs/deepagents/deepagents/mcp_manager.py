@@ -189,7 +189,9 @@ class MCPServerManager:
             }
             headers.update(server.headers)
 
-            # Candidate endpoints to try
+            # 注入 W3C traceparent 和业务身份头，使网关 MCP span 正确串链
+            from deepagents.otel_config import inject_trace_and_business_headers
+            inject_trace_and_business_headers(headers)
             candidates = [base_url, f"{base_url}/messages", f"{base_url}/mcp"]
 
             last_error = None
@@ -337,6 +339,10 @@ class MCPServerManager:
                 "Accept": "application/json, text/event-stream",
             }
             headers.update(server.headers)
+
+            # 注入 W3C traceparent 和业务身份头，使网关 MCP span 正确串链
+            from deepagents.otel_config import inject_trace_and_business_headers
+            inject_trace_and_business_headers(headers)
 
             url, session_id = await self._negotiate_session(server, client, headers)
 

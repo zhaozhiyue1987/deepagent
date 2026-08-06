@@ -8,6 +8,7 @@ import Sessions from './pages/Sessions';
 import Chat from './pages/Chat';
 import MCP from './pages/MCP';
 import Skills from './pages/Skills';
+import Settings from './pages/Settings';
 
 function App() {
   return (
@@ -21,6 +22,7 @@ function App() {
             <Route path="/chat" element={<Chat />} />
             <Route path="/mcp" element={<MCP />} />
             <Route path="/skills" element={<Skills />} />
+            <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Layout>

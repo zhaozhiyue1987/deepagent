@@ -10,20 +10,31 @@ const api = axios.create({
   },
 });
 
+export interface StreamChunk {
+  content?: string;
+  reasoningContent?: string;
+  isReasoning?: boolean;
+}
+
 // 聊天 API
 export const chatApi = {
-  // 发送聊天消息
+  // 发送聊天消息（非流式）
   send: async (data: ChatRequest): Promise<ChatResponse> => {
     const response = await api.post('/v1/chat/completions', data);
     return response.data;
   },
 
   // 发送流式聊天消息
-  sendStream: async (data: ChatRequest, onMessage: (chunk: string) => void): Promise<void> => {
+  sendStream: async (
+    data: ChatRequest,
+    onChunk: (chunk: StreamChunk) => void,
+    options?: { headers?: Record<string, string> },
+  ): Promise<string> => {
     const response = await fetch(`${API_BASE_URL}/v1/chat/completions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        ...options?.headers,
       },
       body: JSON.stringify({ ...data, stream: true }),
     });
@@ -38,6 +49,9 @@ export const chatApi = {
     }
 
     const decoder = new TextDecoder();
+    let fullContent = '';
+    let fullReasoning = '';
+
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -46,22 +60,30 @@ export const chatApi = {
       const lines = chunk.split('\n');
 
       for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          const data = line.slice(6);
-          if (data === '[DONE]') {
-            return;
+        if (!line.startsWith('data: ')) continue;
+
+        const payload = line.slice(6);
+        if (payload === '[DONE]') continue;
+
+        try {
+          const parsed = JSON.parse(payload);
+          const delta = parsed.choices?.[0]?.delta;
+          if (!delta) continue;
+
+          if (delta.content) {
+            fullContent += delta.content;
+            onChunk({ content: delta.content, reasoningContent: '', isReasoning: false });
           }
-          try {
-            const parsed = JSON.parse(data);
-            const content = parsed.choices?.[0]?.delta?.content || '';
-            if (content) {
-              onMessage(content);
-            }
-          } catch (e) {
-            // Ignore parse errors
+          if (delta.reasoning_content) {
+            fullReasoning += delta.reasoning_content;
+            onChunk({ content: '', reasoningContent: delta.reasoning_content, isReasoning: true });
           }
+        } catch (e) {
+          // Ignore parse errors
         }
       }
     }
+
+    return JSON.stringify({ content: fullContent, reasoning_content: fullReasoning });
   },
 };

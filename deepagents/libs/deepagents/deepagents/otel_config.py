@@ -4,17 +4,78 @@ This module provides OpenTelemetry integration for tracing agent execution,
 model calls, and MCP tool invocations according to the AI Gateway contract.
 """
 
+import contextvars
 import os
 from contextlib import contextmanager
 from typing import Any, Optional
 
 from opentelemetry import trace
-from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter as OTLPGrpcSpanExporter
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter as OTLPHttpSpanExporter
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
-from opentelemetry.sdk.trace.id_generator import RandomIdGenerator
+from opentelemetry.sdk.trace.sampling import ParentBased, TraceIdRatioBased
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+
+
+# ---------------------------------------------------------------------------
+# Business context variables for propagating agent identity to outbound calls
+# ---------------------------------------------------------------------------
+
+_agent_run_id_var: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "agent_run_id", default=""
+)
+_agent_platform_var: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "agent_platform", default=""
+)
+_agent_app_id_var: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "agent_app_id", default=""
+)
+
+
+def set_business_context(
+    run_id: str = "",
+    platform: str = "",
+    app_id: str = "",
+) -> None:
+    """Set business identity context variables.
+
+    These are read by httpx event hooks to inject X-Agent-* headers
+    into outbound requests to the AI gateway.
+    """
+    if run_id:
+        _agent_run_id_var.set(run_id)
+    if platform:
+        _agent_platform_var.set(platform)
+    if app_id:
+        _agent_app_id_var.set(app_id)
+
+
+def get_business_headers() -> dict[str, str]:
+    """Return business identity headers for outbound requests."""
+    headers: dict[str, str] = {}
+    run_id = _agent_run_id_var.get()
+    platform = _agent_platform_var.get()
+    app_id = _agent_app_id_var.get()
+    if run_id:
+        headers["X-Agent-Run-Id"] = run_id
+    if platform:
+        headers["X-Agent-Platform"] = platform
+    if app_id:
+        headers["X-Agent-Application-Id"] = app_id
+    return headers
+
+
+def inject_trace_and_business_headers(carrier: dict[str, str]) -> None:
+    """Inject W3C trace context and business headers into a carrier.
+
+    This is the single entry point for all outbound HTTP requests to the
+    AI gateway, ensuring traceparent and X-Agent-* headers are present.
+    """
+    _tracer = get_tracer()
+    _tracer.inject_context(carrier)
+    carrier.update(get_business_headers())
 
 
 class DeepAgentTracer:
@@ -25,6 +86,8 @@ class DeepAgentTracer:
         service_name: str = "deepagent",
         otlp_endpoint: Optional[str] = None,
         sampling_rate: float = 1.0,
+        export_protocol: str = "grpc",
+        enabled: bool = True,
     ):
         """Initialize tracer.
 
@@ -32,19 +95,33 @@ class DeepAgentTracer:
             service_name: Service name for tracing
             otlp_endpoint: OTLP exporter endpoint (defaults to env var)
             sampling_rate: Trace sampling rate (0.0 to 1.0)
+            export_protocol: Export protocol - "grpc" or "http"
+            enabled: Whether tracing is enabled
         """
         self.service_name = service_name
         self.otlp_endpoint = otlp_endpoint or os.getenv(
             "OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4317"
         )
         self.sampling_rate = sampling_rate
+        self.export_protocol = export_protocol.lower()
+        self.enabled = enabled
 
-        # Initialize tracer provider
+        if not enabled:
+            # No-op tracer when disabled
+            self.tracer = trace.get_tracer(__name__)
+            self.propagator = TraceContextTextMapPropagator()
+            return
+
+        # Initialize tracer provider with sampler
         resource = Resource.create({"service.name": service_name})
-        provider = TracerProvider(resource=resource)
+        sampler = ParentBased(TraceIdRatioBased(sampling_rate))
+        provider = TracerProvider(resource=resource, sampler=sampler)
 
-        # Add OTLP exporter
-        exporter = OTLPSpanExporter(endpoint=self.otlp_endpoint, insecure=True)
+        # Add OTLP exporter based on protocol
+        if self.export_protocol == "http":
+            exporter = OTLPHttpSpanExporter(endpoint=self.otlp_endpoint)
+        else:
+            exporter = OTLPGrpcSpanExporter(endpoint=self.otlp_endpoint, insecure=True)
         provider.add_span_processor(BatchSpanProcessor(exporter))
 
         trace.set_tracer_provider(provider)
@@ -224,6 +301,8 @@ def init_tracer(
     service_name: str = "deepagent",
     otlp_endpoint: Optional[str] = None,
     sampling_rate: float = 1.0,
+    export_protocol: str = "grpc",
+    enabled: bool = True,
 ) -> DeepAgentTracer:
     """Initialize global tracer with custom configuration.
 
@@ -231,10 +310,68 @@ def init_tracer(
         service_name: Service name for tracing
         otlp_endpoint: OTLP exporter endpoint
         sampling_rate: Trace sampling rate
+        export_protocol: Export protocol - "grpc" or "http"
+        enabled: Whether tracing is enabled
 
     Returns:
         Configured tracer instance
     """
     global _tracer
-    _tracer = DeepAgentTracer(service_name, otlp_endpoint, sampling_rate)
+    _tracer = DeepAgentTracer(
+        service_name=service_name,
+        otlp_endpoint=otlp_endpoint,
+        sampling_rate=sampling_rate,
+        export_protocol=export_protocol,
+        enabled=enabled,
+    )
+    return _tracer
+
+
+def reinit_tracer(
+    service_name: str = "deepagent",
+    otlp_endpoint: Optional[str] = None,
+    sampling_rate: float = 1.0,
+    export_protocol: str = "grpc",
+    enabled: bool = True,
+) -> DeepAgentTracer:
+    """Re-initialize global tracer with new configuration (hot reload).
+
+    This shuts down the existing tracer provider and creates a new one.
+    Use when OTel config is updated at runtime via the Settings UI.
+
+    Args:
+        service_name: Service name for tracing
+        otlp_endpoint: OTLP exporter endpoint
+        sampling_rate: Trace sampling rate
+        export_protocol: Export protocol - "grpc" or "http"
+        enabled: Whether tracing is enabled
+
+    Returns:
+        New configured tracer instance
+    """
+    global _tracer
+    # Shut down existing provider to flush pending spans
+    if _tracer is not None:
+        try:
+            provider = trace.get_tracer_provider()
+            if hasattr(provider, "shutdown"):
+                provider.shutdown()
+        except Exception:
+            pass
+
+    # Reset the global TracerProvider so a new one can be set.
+    # opentelemetry.trace.set_tracer_provider uses a Once guard that only
+    # allows setting once; we reset both the provider reference and the
+    # Once flag to permit hot-reload of tracing configuration.
+    import opentelemetry.trace as _trace_mod
+    _trace_mod._TRACER_PROVIDER = None
+    _trace_mod._TRACER_PROVIDER_SET_ONCE._done = False
+
+    _tracer = DeepAgentTracer(
+        service_name=service_name,
+        otlp_endpoint=otlp_endpoint,
+        sampling_rate=sampling_rate,
+        export_protocol=export_protocol,
+        enabled=enabled,
+    )
     return _tracer

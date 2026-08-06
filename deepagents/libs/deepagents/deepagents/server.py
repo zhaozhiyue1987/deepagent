@@ -26,30 +26,37 @@ import httpx
 from .agent_factory import ChatModel
 
 from deepagents.graph import create_deep_agent
-from deepagents.otel_config import get_tracer, init_tracer
+from deepagents.otel_config import get_tracer, init_tracer, reinit_tracer, set_business_context
 from deepagents.app_manager import AppManager
 from deepagents.agent_factory import AgentFactory
 from deepagents.session_manager import SessionManager
 from deepagents.skill_manager import SkillManager
 from deepagents.mcp_manager import MCPServerManager
+from deepagents.config_manager import ConfigManager
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 
-# Configuration
-# 模型接入默认配置：自动补充 /v1 后缀，确保 OpenAI 兼容路径正确
-_raw_model_base_url = os.getenv("MODEL_BASE_URL", "http://127.0.0.1:8080/max01/v1").rstrip("/")
-MODEL_BASE_URL = _raw_model_base_url if _raw_model_base_url.endswith("/v1") else f"{_raw_model_base_url}/v1"
-MODEL_API_KEY = os.getenv("MODEL_API_KEY", "dzyxwyk1234123124")
-MODEL_NAME = os.getenv("MODEL_NAME", "max01")
-
 # 共享的不走系统代理的 httpx 客户端，用于访问本地模型网关
-# 所有模型接入统一复用，避免每次请求新建连接池
-_model_http_client = httpx.Client(proxy=None)
-_model_async_http_client = httpx.AsyncClient(proxy=None)
-MCP_GATEWAY_URL = os.getenv("MCP_GATEWAY_URL", "http://localhost:8080/mcp-servers/12306http")
-OTEL_ENDPOINT = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4317")
-SERVICE_NAME = os.getenv("OTEL_SERVICE_NAME", "deepagent")
-LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
+# 通过 event_hooks 在每次请求发出前自动注入 traceparent 和 X-Agent-* 头
+
+
+async def _inject_trace_headers(request: httpx.Request) -> None:
+    """httpx event hook: 注入 W3C traceparent 和业务身份头到出站请求。"""
+    from deepagents.otel_config import inject_trace_and_business_headers
+    inject_trace_and_business_headers(request.headers)
+
+
+_model_http_client = httpx.Client(
+    proxy=None,
+    event_hooks={"request": [_inject_trace_headers]},
+)
+_model_async_http_client = httpx.AsyncClient(
+    proxy=None,
+    event_hooks={"request": [_inject_trace_headers]},
+)
+
+# 配置管理器（从 data/config.json 加载，回退到环境变量）
+config_manager = ConfigManager(storage_path="data/config.json")
 
 
 class ChatRequest(BaseModel):
@@ -84,19 +91,18 @@ class MCPRequest(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan handler."""
+    # 从配置管理器读取运行时配置
+    otel_cfg = config_manager.get_otel_config()
+    model_cfg = config_manager.get_model_config()
+
     # Startup
     print(f"Starting DeepAgent Server...")
-    print(f"Model: {MODEL_NAME} via {MODEL_BASE_URL}")
-    print(f"MCP Gateway: {MCP_GATEWAY_URL}")
-    print(f"OTEL Endpoint: {OTEL_ENDPOINT}")
-    
-    # Initialize tracer
-    init_tracer(
-        service_name=SERVICE_NAME,
-        otlp_endpoint=OTEL_ENDPOINT,
-        sampling_rate=1.0,
-    )
-    
+    print(f"Model: {model_cfg.default_model} via {model_cfg.base_url}")
+    print(f"OTEL: protocol={otel_cfg.export_protocol}, endpoint={otel_cfg.otlp_grpc_endpoint if otel_cfg.export_protocol == 'grpc' else otel_cfg.otlp_http_endpoint}, enabled={otel_cfg.enabled}")
+
+    # Initialize tracer from config
+    _init_tracer_from_config(otel_cfg)
+
     # Initialize managers
     global app_manager, agent_factory, session_manager, skill_manager, mcp_manager, checkpointer
     app_manager = AppManager(storage_path="data/apps.json")
@@ -109,8 +115,8 @@ async def lifespan(app: FastAPI):
     checkpointer = await checkpointer_cm.__aenter__()
 
     agent_factory = AgentFactory(
-        model_base_url=MODEL_BASE_URL,
-        model_api_key=MODEL_API_KEY,
+        model_base_url=model_cfg.base_url,
+        model_api_key=model_cfg.api_key,
         checkpointer=checkpointer,
         mcp_manager=mcp_manager,
         skill_manager=skill_manager,
@@ -141,6 +147,29 @@ session_manager: SessionManager = None
 skill_manager: SkillManager = None
 mcp_manager: MCPServerManager = None
 
+
+def _init_tracer_from_config(otel_cfg, reinit: bool = False) -> None:
+    """根据 OTelConfig 初始化全局 Tracer。
+
+    Args:
+        otel_cfg: OTelConfig 配置对象
+        reinit: 是否为热更新（先关闭旧 Provider 刷新待发送 Span）
+    """
+    endpoint = (
+        otel_cfg.otlp_http_endpoint
+        if otel_cfg.export_protocol == "http"
+        else otel_cfg.otlp_grpc_endpoint
+    )
+    fn = reinit_tracer if reinit else init_tracer
+    fn(
+        service_name=otel_cfg.service_name,
+        otlp_endpoint=endpoint,
+        sampling_rate=otel_cfg.sampling_rate,
+        export_protocol=otel_cfg.export_protocol,
+        enabled=otel_cfg.enabled,
+    )
+
+
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
@@ -158,6 +187,79 @@ async def health_check():
 
 
 # ============================================
+# System Configuration APIs
+# ============================================
+
+@app.get("/v1/config/otel")
+async def get_otel_config():
+    """获取 OTel 链路追踪配置。"""
+    return config_manager.get_otel_config().model_dump()
+
+
+@app.put("/v1/config/otel")
+async def update_otel_config(request: Request):
+    """更新 OTel 链路追踪配置，热更新 Tracer。"""
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+
+    # 校验枚举字段
+    protocol = body.get("export_protocol", "")
+    if protocol and protocol not in ("grpc", "http"):
+        raise HTTPException(
+            status_code=400,
+            detail="export_protocol must be 'grpc' or 'http'",
+        )
+
+    sampling_rate = body.get("sampling_rate")
+    if sampling_rate is not None and not (0.0 <= float(sampling_rate) <= 1.0):
+        raise HTTPException(
+            status_code=400,
+            detail="sampling_rate must be between 0.0 and 1.0",
+        )
+
+    updated = config_manager.update_otel_config(body)
+
+    # 热更新 Tracer
+    _init_tracer_from_config(updated, reinit=True)
+
+    return updated.model_dump()
+
+
+@app.get("/v1/config/model")
+async def get_model_config():
+    """获取模型接入配置。"""
+    return config_manager.get_model_config().model_dump()
+
+
+@app.put("/v1/config/model")
+async def update_model_config(request: Request):
+    """更新模型接入配置。"""
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+
+    # 自动补充 /v1 后缀
+    base_url = body.get("base_url", "")
+    if base_url:
+        base_url = base_url.rstrip("/")
+        if not base_url.endswith("/v1"):
+            base_url = f"{base_url}/v1"
+        body["base_url"] = base_url
+
+    updated = config_manager.update_model_config(body)
+
+    # 更新 AgentFactory 的模型配置
+    if agent_factory:
+        agent_factory.model_base_url = updated.base_url
+        agent_factory.model_api_key = updated.api_key
+
+    return updated.model_dump()
+
+
+# ============================================
 # Application Management APIs
 # ============================================
 
@@ -170,7 +272,7 @@ async def create_app(request: Request):
             name=body.get("name", "Unnamed App"),
             description=body.get("description", ""),
             system_prompt=body.get("system_prompt", "You are a helpful AI assistant."),
-            model=body.get("model", MODEL_NAME),
+            model=body.get("model", config_manager.get_model_config().default_model),
             tools=body.get("tools", []),
             subagents=body.get("subagents", []),
             skills=body.get("skills", []),
@@ -615,7 +717,10 @@ async def chat_completions(request: ChatRequest, http_request: Request):
     agent_run_id = http_request.headers.get("X-Agent-Run-Id", str(uuid.uuid4()))
     agent_platform = http_request.headers.get("X-Agent-Platform", "deepagent")
     app_id = request.app_id or http_request.headers.get("X-Agent-Application-Id", "default")
-    
+
+    # Set business context for outbound httpx calls (traceparent + X-Agent-* headers)
+    set_business_context(run_id=agent_run_id, platform=agent_platform, app_id=app_id)
+
     # Generate request ID
     request_id = str(uuid.uuid4())
     
@@ -658,10 +763,11 @@ async def chat_completions(request: ChatRequest, http_request: Request):
             
             # Create model instance (复用共享的禁用代理 httpx 客户端访问本地网关)
             model_name = app_config.model if app_config else request.model
+            _model_cfg = config_manager.get_model_config()
             model = ChatModel(
                 model=model_name,
-                base_url=MODEL_BASE_URL,
-                api_key=MODEL_API_KEY,
+                base_url=_model_cfg.base_url,
+                api_key=_model_cfg.api_key,
                 timeout=60,
                 http_client=_model_http_client,
                 http_async_client=_model_async_http_client,
@@ -718,35 +824,54 @@ async def chat_completions(request: ChatRequest, http_request: Request):
                     async def generate_sse():
                         """Generate SSE stream for streaming response."""
                         full_content = ""
+                        full_reasoning = ""
                         chunk_id = 0
                         
                         try:
-                            # Stream agent response with checkpointer
-                            async for chunk in agent.astream(agent_input, config=config):
-                                if "messages" in chunk:
-                                    for msg in chunk["messages"]:
-                                        if hasattr(msg, "content") and msg.content:
-                                            content = msg.content
-                                            full_content += content
-                                            
-                                            # Create SSE chunk
-                                            sse_data = {
-                                                "id": request_id,
-                                                "object": "chat.completion.chunk",
-                                                "created": int(asyncio.get_event_loop().time()),
-                                                "model": model_name,
-                                                "choices": [
-                                                    {
-                                                        "index": chunk_id,
-                                                        "delta": {
-                                                            "content": content,
-                                                        },
-                                                        "finish_reason": None,
-                                                    }
-                                                ],
-                                            }
-                                            yield f"data: {json.dumps(sse_data)}\n\n"
-                                            chunk_id += 1
+                            # Use astream_events to get real token-level streaming
+                            # including reasoning_content from thinking-mode models.
+                            async for event in agent.astream_events(
+                                agent_input,
+                                config=config,
+                                version="v2",
+                            ):
+                                if event["event"] != "on_chat_model_stream":
+                                    continue
+                                
+                                data = event.get("data", {})
+                                chunk = data.get("chunk")
+                                if not chunk:
+                                    continue
+                                
+                                delta: dict[str, Any] = {}
+                                content = getattr(chunk, "content", "") or ""
+                                if content:
+                                    full_content += content
+                                    delta["content"] = content
+                                
+                                reasoning = getattr(chunk, "additional_kwargs", {}).get("reasoning_content", "")
+                                if reasoning:
+                                    full_reasoning += reasoning
+                                    delta["reasoning_content"] = reasoning
+                                
+                                if not delta:
+                                    continue
+                                
+                                sse_data = {
+                                    "id": request_id,
+                                    "object": "chat.completion.chunk",
+                                    "created": int(asyncio.get_event_loop().time()),
+                                    "model": model_name,
+                                    "choices": [
+                                        {
+                                            "index": chunk_id,
+                                            "delta": delta,
+                                            "finish_reason": None,
+                                        }
+                                    ],
+                                }
+                                yield f"data: {json.dumps(sse_data)}\n\n"
+                                chunk_id += 1
                             
                             # Send final chunk with finish_reason
                             final_chunk = {
@@ -794,11 +919,9 @@ async def chat_completions(request: ChatRequest, http_request: Request):
                 # Non-streaming response
                 # Invoke agent with checkpointer config
                 result = await agent.ainvoke(agent_input, config=config)
-                
-                # Record token usage (mock for now)
-                chat_span.set_attribute("token.input", 100)
-                chat_span.set_attribute("token.output", 50)
-                chat_span.set_attribute("cost.amount", 0.001)
+
+                # Token/cost 由网关侧 higress.ai.route span 统一记录，
+                # DeepAgent 不重复统计，避免按 Trace ID 聚合时成本翻倍。
             
             # Extract assistant response
             assistant_content = result["messages"][-1].content if result["messages"] else ""
@@ -825,9 +948,9 @@ async def chat_completions(request: ChatRequest, http_request: Request):
                     }
                 ],
                 "usage": {
-                    "prompt_tokens": 100,
-                    "completion_tokens": 50,
-                    "total_tokens": 150,
+                    "prompt_tokens": 0,
+                    "completion_tokens": 0,
+                    "total_tokens": 0,
                 },
             }
             
@@ -994,5 +1117,5 @@ if __name__ == "__main__":
         host="0.0.0.0",
         port=port,
         reload=True,
-        log_level=LOG_LEVEL.lower(),
+        log_level=os.getenv("LOG_LEVEL", "info").lower(),
     )

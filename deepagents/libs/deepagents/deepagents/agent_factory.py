@@ -17,9 +17,27 @@ import subprocess
 
 from .models import AppConfig
 
+
+async def _inject_trace_headers(request: httpx.Request) -> None:
+    """httpx event hook: 注入 W3C traceparent 和业务身份头到出站请求。
+
+    在 OTel context 中执行，当 gen_ai.chat / mcp.tools.call span 是 current
+    span 时，inject_context 会自动写入正确的 traceparent。
+    """
+    from deepagents.otel_config import inject_trace_and_business_headers
+    inject_trace_and_business_headers(request.headers)
+
+
 # 创建不走系统代理的 httpx 客户端，用于访问本地模型网关
-_http_client = httpx.Client(proxy=None)
-_async_http_client = httpx.AsyncClient(proxy=None)
+# 通过 event_hooks 在每次请求发出前自动注入 traceparent 和 X-Agent-* 头
+_http_client = httpx.Client(
+    proxy=None,
+    event_hooks={"request": [_inject_trace_headers]},
+)
+_async_http_client = httpx.AsyncClient(
+    proxy=None,
+    event_hooks={"request": [_inject_trace_headers]},
+)
 
 # Skill 文件在 StateBackend 中的虚拟根目录
 SKILL_BACKEND_ROOT = "/skills"
@@ -199,7 +217,15 @@ class AgentFactory:
 
                 def _make_caller(sid: str, tname: str) -> Any:
                     async def _call(**kwargs: Any) -> Any:
-                        return await self.mcp_manager.call_tool(sid, tname, kwargs)
+                        from deepagents.otel_config import get_tracer
+                        import uuid as _uuid
+                        tracer = get_tracer()
+                        with tracer.mcp_tools_call_span(
+                            service_id=sid,
+                            tool_name=tname,
+                            tool_call_id=str(_uuid.uuid4()),
+                        ):
+                            return await self.mcp_manager.call_tool(sid, tname, kwargs)
 
                     return _call
 

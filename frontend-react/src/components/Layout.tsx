@@ -6,7 +6,8 @@ import {
   MessageOutlined, 
   ApiOutlined, 
   ThunderboltOutlined,
-  RobotOutlined
+  RobotOutlined,
+  SettingOutlined
 } from '@ant-design/icons';
 import { useNavigate, useLocation } from 'react-router-dom';
 
@@ -51,6 +52,11 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       key: '/skills',
       icon: <ThunderboltOutlined />,
       label: '技能管理',
+    },
+    {
+      key: '/settings',
+      icon: <SettingOutlined />,
+      label: '系统设置',
     },
   ];
 
