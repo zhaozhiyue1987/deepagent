@@ -16,28 +16,14 @@ from pydantic import BaseModel, Field, create_model
 import subprocess
 
 from .models import AppConfig
-
-
-async def _inject_trace_headers(request: httpx.Request) -> None:
-    """httpx event hook: 注入 W3C traceparent 和业务身份头到出站请求。
-
-    在 OTel context 中执行，当 gen_ai.chat / mcp.tools.call span 是 current
-    span 时，inject_context 会自动写入正确的 traceparent。
-    """
-    from deepagents.otel_config import inject_trace_and_business_headers
-    inject_trace_and_business_headers(request.headers)
+from .otel_config import TraceInjectingAsyncClient, TraceInjectingSyncClient
 
 
 # 创建不走系统代理的 httpx 客户端，用于访问本地模型网关
-# 通过 event_hooks 在每次请求发出前自动注入 traceparent 和 X-Agent-* 头
-_http_client = httpx.Client(
-    proxy=None,
-    event_hooks={"request": [_inject_trace_headers]},
-)
-_async_http_client = httpx.AsyncClient(
-    proxy=None,
-    event_hooks={"request": [_inject_trace_headers]},
-)
+# 使用 send() 重写而非 event_hooks，确保在 LangGraph 深层 async 调用链中
+# traceparent 仍能正确注入（event_hooks 可能在 context 丢失时失效）
+_http_client = TraceInjectingSyncClient(proxy=None)
+_async_http_client = TraceInjectingAsyncClient(proxy=None)
 
 # Skill 文件在 StateBackend 中的虚拟根目录
 SKILL_BACKEND_ROOT = "/skills"
@@ -218,14 +204,27 @@ class AgentFactory:
                 def _make_caller(sid: str, tname: str) -> Any:
                     async def _call(**kwargs: Any) -> Any:
                         from deepagents.otel_config import get_tracer
+                        from opentelemetry.trace import set_span_in_context
+                        from opentelemetry.context import attach, detach
                         import uuid as _uuid
                         tracer = get_tracer()
                         with tracer.mcp_tools_call_span(
                             service_id=sid,
                             tool_name=tname,
                             tool_call_id=str(_uuid.uuid4()),
-                        ):
-                            return await self.mcp_manager.call_tool(sid, tname, kwargs)
+                        ) as span:
+                            # 显式 attach span context，防止 LangGraph 异步任务调度
+                            # 创建新 asyncio task 时 OTel contextvars 丢失。
+                            # 不做 attach 的话，call_tool 内部的
+                            # inject_trace_and_business_headers() 和
+                            # TraceInjectingAsyncClient.send() 中的
+                            # trace.get_current_span() 会返回 None，
+                            # 导致 traceparent 无法注入。
+                            token = attach(set_span_in_context(span))
+                            try:
+                                return await self.mcp_manager.call_tool(sid, tname, kwargs)
+                            finally:
+                                detach(token)
 
                     return _call
 

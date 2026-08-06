@@ -5,10 +5,12 @@ model calls, and MCP tool invocations according to the AI Gateway contract.
 """
 
 import contextvars
+import logging
 import os
 from contextlib import contextmanager
 from typing import Any, Optional
 
+import httpx
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter as OTLPGrpcSpanExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter as OTLPHttpSpanExporter
@@ -17,6 +19,8 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.sdk.trace.sampling import ParentBased, TraceIdRatioBased
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+
+logger = logging.getLogger("deepagent.trace")
 
 
 # ---------------------------------------------------------------------------
@@ -94,6 +98,71 @@ def inject_trace_and_business_headers(carrier: dict[str, str]) -> None:
     _tracer = get_tracer()
     _tracer.inject_context(carrier)
     carrier.update(get_business_headers())
+
+    # Diagnostic logging: verify trace context and business headers are injected
+    current_span = trace.get_current_span()
+    span_ctx = current_span.get_span_context() if current_span else None
+    tp = carrier.get("traceparent", "MISSING")
+    agent_run_id = carrier.get("X-Agent-Run-Id", "MISSING")
+    if span_ctx and span_ctx.is_valid:
+        trace_id = format(span_ctx.trace_id, "032x")
+        span_id = format(span_ctx.span_id, "016x")
+        logger.info(
+            "inject_trace_headers: span=%s trace_id=%s span_id=%s "
+            "-> traceparent=%s agent_run_id=%s",
+            getattr(current_span, "name", "unknown"),
+            trace_id,
+            span_id,
+            tp,
+            agent_run_id,
+        )
+    else:
+        logger.warning(
+            "inject_trace_headers: NO active span — traceparent will not be injected. "
+            "traceparent=%s agent_run_id=%s carrier_keys=%s",
+            tp,
+            agent_run_id,
+            list(carrier.keys()),
+        )
+
+
+class TraceInjectingAsyncClient(httpx.AsyncClient):
+    """httpx AsyncClient that injects W3C trace context into every request.
+
+    Overrides ``send()`` instead of using ``event_hooks`` because the latter
+    can be bypassed or lose OTel context in deep async chains (e.g. LangGraph's
+    ``astream_events`` internal task scheduling). ``send()`` is the single
+    entry point for all HTTP requests, guaranteeing trace headers are set.
+    """
+
+    async def send(self, request, *args, **kwargs):
+        inject_trace_and_business_headers(request.headers)
+        current_span = trace.get_current_span()
+        span_ctx = current_span.get_span_context() if current_span else None
+        if span_ctx and span_ctx.is_valid:
+            logger.debug(
+                "TraceInjectingAsyncClient.send: span=%s trace_id=%s url=%s",
+                getattr(current_span, "name", "unknown"),
+                format(span_ctx.trace_id, "032x"),
+                request.url,
+            )
+        else:
+            logger.warning(
+                "TraceInjectingAsyncClient.send: no active span, traceparent may be missing. url=%s",
+                request.url,
+            )
+        return await super().send(request, *args, **kwargs)
+
+
+class TraceInjectingSyncClient(httpx.Client):
+    """httpx Client that injects W3C trace context into every request.
+
+    Synchronous counterpart of :class:`TraceInjectingAsyncClient`.
+    """
+
+    def send(self, request, *args, **kwargs):
+        inject_trace_and_business_headers(request.headers)
+        return super().send(request, *args, **kwargs)
 
 
 class DeepAgentTracer:

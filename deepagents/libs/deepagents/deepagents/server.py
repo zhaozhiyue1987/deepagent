@@ -6,6 +6,7 @@ via REST API and MCP endpoints, with full OpenTelemetry tracing integration.
 
 import asyncio
 import json
+import logging
 import os
 import uuid
 from contextlib import asynccontextmanager
@@ -34,29 +35,24 @@ from deepagents.skill_manager import SkillManager
 from deepagents.mcp_manager import MCPServerManager
 from deepagents.config_manager import ConfigManager
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from deepagents.otel_config import TraceInjectingAsyncClient, TraceInjectingSyncClient
 
+logger = logging.getLogger(__name__)
+
+
+# 项目数据目录（基于 __file__ 计算，可通过 DEEPAGENT_DATA_DIR 环境变量覆盖）
+# 避免依赖 cwd，确保无论从哪个目录启动后端都加载同一套数据
+_BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+DATA_DIR = os.environ.get("DEEPAGENT_DATA_DIR", os.path.join(_BASE_DIR, "data"))
 
 # 共享的不走系统代理的 httpx 客户端，用于访问本地模型网关
-# 通过 event_hooks 在每次请求发出前自动注入 traceparent 和 X-Agent-* 头
-
-
-async def _inject_trace_headers(request: httpx.Request) -> None:
-    """httpx event hook: 注入 W3C traceparent 和业务身份头到出站请求。"""
-    from deepagents.otel_config import inject_trace_and_business_headers
-    inject_trace_and_business_headers(request.headers)
-
-
-_model_http_client = httpx.Client(
-    proxy=None,
-    event_hooks={"request": [_inject_trace_headers]},
-)
-_model_async_http_client = httpx.AsyncClient(
-    proxy=None,
-    event_hooks={"request": [_inject_trace_headers]},
-)
+# 使用 send() 重写而非 event_hooks，确保在 LangGraph 深层 async 调用链中
+# traceparent 仍能正确注入（event_hooks 可能在 context 丢失时失效）
+_model_http_client = TraceInjectingSyncClient(proxy=None)
+_model_async_http_client = TraceInjectingAsyncClient(proxy=None)
 
 # 配置管理器（从 data/config.json 加载，回退到环境变量）
-config_manager = ConfigManager(storage_path="data/config.json")
+config_manager = ConfigManager(storage_path=os.path.join(DATA_DIR, "config.json"))
 
 
 class ChatRequest(BaseModel):
@@ -91,6 +87,11 @@ class MCPRequest(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan handler."""
+    # Configure application logging level
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    logging.getLogger("deepagents").setLevel(logging.INFO)
+    logging.getLogger("deepagent.trace").setLevel(logging.INFO)
+
     # 从配置管理器读取运行时配置
     otel_cfg = config_manager.get_otel_config()
     model_cfg = config_manager.get_model_config()
@@ -105,13 +106,13 @@ async def lifespan(app: FastAPI):
 
     # Initialize managers
     global app_manager, agent_factory, session_manager, skill_manager, mcp_manager, checkpointer
-    app_manager = AppManager(storage_path="data/apps.json")
-    session_manager = SessionManager(db_path="data/sessions.db")
-    skill_manager = SkillManager(storage_path="data/skills.json")
-    mcp_manager = MCPServerManager(storage_path="data/mcp_servers.json")
+    app_manager = AppManager(storage_path=os.path.join(DATA_DIR, "apps.json"))
+    session_manager = SessionManager(db_path=os.path.join(DATA_DIR, "sessions.db"))
+    skill_manager = SkillManager(storage_path=os.path.join(DATA_DIR, "skills.json"))
+    mcp_manager = MCPServerManager(storage_path=os.path.join(DATA_DIR, "mcp_servers.json"))
 
     # Initialize checkpointer for session state persistence
-    checkpointer_cm = AsyncSqliteSaver.from_conn_string("data/checkpoints.db")
+    checkpointer_cm = AsyncSqliteSaver.from_conn_string(os.path.join(DATA_DIR, "checkpoints.db"))
     checkpointer = await checkpointer_cm.__aenter__()
 
     agent_factory = AgentFactory(
@@ -686,15 +687,36 @@ async def delete_mcp_server(server_id: str):
 
 
 @app.post("/v1/mcp-servers/{server_id}/tools")
-async def refresh_mcp_server_tools(server_id: str):
+async def refresh_mcp_server_tools(server_id: str, http_request: Request):
     """Refresh tools list from an MCP server."""
-    try:
-        tools = await mcp_manager.fetch_tools(server_id)
-        return {"server_id": server_id, "tools": tools}
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    tracer = get_tracer()
+
+    # Extract trace context for outbound MCP calls
+    trace_headers = {
+        "traceparent": http_request.headers.get("traceparent", ""),
+        "tracestate": http_request.headers.get("tracestate", ""),
+    }
+    parent_context = tracer.extract_context(trace_headers)
+
+    # Set business context so TraceInjectingAsyncClient injects X-Agent-* headers
+    agent_run_id = http_request.headers.get("X-Agent-Run-Id", str(uuid.uuid4()))
+    agent_platform = http_request.headers.get("X-Agent-Platform", "deepagent")
+    app_id = http_request.headers.get("X-Agent-Application-Id", "default")
+    set_business_context(run_id=agent_run_id, platform=agent_platform, app_id=app_id)
+
+    with tracer.mcp_tools_list_span(
+        service_id=server_id,
+        protocol="streamableHttp",
+        catalog_version="v1",
+        parent_context=parent_context,
+    ):
+        try:
+            tools = await mcp_manager.fetch_tools(server_id)
+            return {"server_id": server_id, "tools": tools}
+        except HTTPException:
+            raise
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.post("/v1/chat/completions")
@@ -775,8 +797,16 @@ async def chat_completions(request: ChatRequest, http_request: Request):
             
             # Create DeepAgent instance with app config
             if app_config:
-                agent = agent_factory.create_agent(app_config)
+                agent = agent_factory.create_agent(app_config, force_recreate=True)
                 system_prompt = app_config.system_prompt
+                # Diagnostic: log tool binding status
+                _tool_names = []
+                try:
+                    for t in agent.get_tools():
+                        _tool_names.append(t.name)
+                except Exception:
+                    pass
+                logger.info("Agent created: app_id=%s tools=%s", app_id, _tool_names)
             else:
                 agent = create_deep_agent(
                     model=model,
@@ -821,13 +851,24 @@ async def chat_completions(request: ChatRequest, http_request: Request):
             ) as chat_span:
                 # Handle streaming response
                 if request.stream:
+                    # Capture the OTel context (with active agent.run +
+                    # gen_ai.chat spans) before the with blocks exit.
+                    # FastAPI consumes the generator AFTER these with blocks
+                    # have exited, so without re-attaching the context,
+                    # trace.get_current_span() returns None inside the
+                    # generator, and traceparent cannot be injected into
+                    # MCP tool call HTTP requests.
+                    from opentelemetry.context import get_current, attach, detach
+                    captured_otel_context = get_current()
+
                     async def generate_sse():
                         """Generate SSE stream for streaming response."""
-                        full_content = ""
-                        full_reasoning = ""
-                        chunk_id = 0
-                        
+                        token = attach(captured_otel_context)
                         try:
+                            full_content = ""
+                            full_reasoning = ""
+                            chunk_id = 0
+
                             # Use astream_events to get real token-level streaming
                             # including reasoning_content from thinking-mode models.
                             async for event in agent.astream_events(
@@ -903,7 +944,9 @@ async def chat_completions(request: ChatRequest, http_request: Request):
                                 }
                             }
                             yield f"data: {json.dumps(error_chunk)}\n\n"
-                    
+                        finally:
+                            detach(token)
+
                     # Return streaming response
                     headers = {
                         "X-Request-Id": request_id,
@@ -982,16 +1025,20 @@ async def mcp_endpoint(request: MCPRequest, http_request: Request):
     via AI Gateway.
     """
     tracer = get_tracer()
-    
+
     # Extract trace context
     trace_headers = {
         "traceparent": http_request.headers.get("traceparent", ""),
         "tracestate": http_request.headers.get("tracestate", ""),
     }
     parent_context = tracer.extract_context(trace_headers)
-    
-    # Extract business headers
+
+    # Extract business headers and set contextvars for outbound httpx calls
+    # (TraceInjectingAsyncClient reads these to inject X-Agent-* headers)
     agent_run_id = http_request.headers.get("X-Agent-Run-Id", str(uuid.uuid4()))
+    agent_platform = http_request.headers.get("X-Agent-Platform", "deepagent")
+    app_id = http_request.headers.get("X-Agent-Application-Id", "default")
+    set_business_context(run_id=agent_run_id, platform=agent_platform, app_id=app_id)
     
     if request.method == "initialize":
         # MCP initialization

@@ -5,6 +5,7 @@ fetch tool lists from HTTP/SSE endpoints.
 """
 
 import json
+import logging
 import os
 import uuid
 from datetime import datetime
@@ -12,6 +13,10 @@ from typing import Any, Optional
 
 import httpx
 from pydantic import BaseModel, Field
+
+from .otel_config import TraceInjectingAsyncClient
+
+logger = logging.getLogger(__name__)
 
 
 def _build_mcp_payload(method: str, params: dict[str, Any] | None, req_id: int) -> dict[str, Any]:
@@ -181,8 +186,9 @@ class MCPServerManager:
         if not base_url:
             raise ValueError(f"MCP server {server_id} has no base_url")
 
-        # Use a proxy-free httpx client for localhost gateway
-        async with httpx.AsyncClient(proxy=None, timeout=server.timeout) as client:
+        # Use TraceInjectingAsyncClient to inject traceparent + X-Agent-* headers
+        # via send() override, robust against async context loss in LangGraph.
+        async with TraceInjectingAsyncClient(proxy=None, timeout=server.timeout) as client:
             headers = {
                 "Content-Type": "application/json",
                 "Accept": "application/json, text/event-stream",
@@ -457,6 +463,7 @@ class MCPServerManager:
         arguments: dict[str, Any],
     ) -> Any:
         """Call a tool on an MCP server and return the result content."""
+        logger.info("MCP call_tool invoked: server=%s tool=%s", server_id, tool_name)
         server = self.get_server(server_id)
         if not server:
             raise ValueError(f"MCP server {server_id} not found")
@@ -468,7 +475,9 @@ class MCPServerManager:
         if not server.base_url:
             raise ValueError(f"MCP server {server_id} has no base_url")
 
-        async with httpx.AsyncClient(proxy=None, timeout=server.timeout) as client:
+        # Use TraceInjectingAsyncClient to inject traceparent + X-Agent-* headers
+        # via send() override, robust against async context loss in LangGraph.
+        async with TraceInjectingAsyncClient(proxy=None, timeout=server.timeout) as client:
             headers = {
                 "Content-Type": "application/json",
                 "Accept": "application/json, text/event-stream",
