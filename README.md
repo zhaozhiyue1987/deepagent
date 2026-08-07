@@ -14,6 +14,112 @@
 - AI 网关搭建（由其他项目负责）
 - 智能体应用平台搭建（由其他项目负责）
 
+## 技术架构
+
+### 整体架构
+
+本项目采用**"开源内核 + 自研平台"**架构，分三层：
+
+```
+┌─────────────────────────────────────────────────┐
+│  前端层（React + TypeScript + Vite）            │  ← 100% 自研
+│  Chat / Apps / MCP / Skills / Sessions / Config │
+├─────────────────────────────────────────────────┤
+│  平台服务层（FastAPI + Python）                 │  ← 100% 自研
+│  HTTP API / MCP Manager / OTel / Session / App  │
+├─────────────────────────────────────────────────┤
+│  Agent 内核层（开源 deepagents 框架）           │  ← 100% 开源
+│  Graph / Middleware / Backends / Profiles       │
+├─────────────────────────────────────────────────┤
+│  基础设施（OTel Collector / SQLite / Higress）  │  ← 第三方
+└─────────────────────────────────────────────────┘
+```
+
+### 代码组成
+
+| 层级 | 自研代码 | 开源代码 | 自研占比 |
+|---|---|---|---|
+| **前端层** | 2963 行 | 0 | **100%** |
+| **平台服务层** | 3889 行 | 0 | **100%** |
+| **Agent 内核层** | 0 | 25519 行 | **0%** |
+| **合计** | 6852 行 | 25519 行 | **21.2%** |
+
+```
+前端层        ████████████████████ 100% 自研（2963 行）
+平台服务层    ████████████████████ 100% 自研（3889 行）
+Agent 内核    ░░░░░░░░░░░░░░░░░░░░   0% 自研（25519 行，全部开源）
+─────────────────────────────────────────
+整体自研比例  ████░░░░░░░░░░░░░░░░  21.2%
+```
+
+### 自研平台服务（3889 行）
+
+| 模块 | 行数 | 职责 |
+|---|---|---|
+| [server.py](file:///Users/zhao/项目开发/deepagents/deepagents/libs/deepagents/deepagents/server.py) | 1168 | FastAPI HTTP 端点、流式响应、OTel 上下文管理 |
+| [mcp_manager.py](file:///Users/zhao/项目开发/deepagents/deepagents/libs/deepagents/deepagents/mcp_manager.py) | 552 | MCP 客户端管理、Streamable HTTP + Legacy SSE 双协议 |
+| [otel_config.py](file:///Users/zhao/项目开发/deepagents/deepagents/libs/deepagents/deepagents/otel_config.py) | 470 | OpenTelemetry 配置、traceparent 注入、Span 埋点 |
+| [agent_factory.py](file:///Users/zhao/项目开发/deepagents/deepagents/libs/deepagents/deepagents/agent_factory.py) | 389 | Agent 实例工厂、MCP 工具绑定、异步上下文传递 |
+| [session_manager.py](file:///Users/zhao/项目开发/deepagents/deepagents/libs/deepagents/deepagents/session_manager.py) | 371 | 会话持久化、SQLite checkpoint |
+| [error_handler.py](file:///Users/zhao/项目开发/deepagents/deepagents/libs/deepagents/deepagents/error_handler.py) | 232 | MCP 错误分类与降级策略 |
+| [app_manager.py](file:///Users/zhao/项目开发/deepagents/deepagents/libs/deepagents/deepagents/app_manager.py) | 228 | 应用配置管理 |
+| [skill_manager.py](file:///Users/zhao/项目开发/deepagents/deepagents/libs/deepagents/deepagents/skill_manager.py) | 164 | 技能管理 |
+| [config_manager.py](file:///Users/zhao/项目开发/deepagents/deepagents/libs/deepagents/deepagents/config_manager.py) | 162 | OTel 配置热更新 |
+| [models.py](file:///Users/zhao/项目开发/deepagents/deepagents/libs/deepagents/deepagents/models.py) | 153 | Pydantic 数据模型 |
+
+### 自研前端界面（2963 行）
+
+| 模块 | 行数 | 职责 |
+|---|---|---|
+| pages/MCP | 456 | MCP 服务管理界面 |
+| pages/Chat | 383 | 对话主界面（含流式渲染） |
+| pages/Apps | 316 | 应用配置界面 |
+| pages/Skills | 281 | 技能管理界面 |
+| pages/Settings | 242 | OTel 配置界面 |
+| pages/Sessions | 219 | 会话管理界面 |
+| pages/Dashboard | 180 | 仪表盘 |
+| components/Layout | 146 | 通用布局 |
+| api/* | 462 | API 调用层（6 个模块） |
+| types/ | 234 | TypeScript 类型定义 |
+
+### 开源 Agent 内核（25519 行，100% 开源）
+
+| 组件 | 行数 | 职责 |
+|---|---|---|
+| middleware/ | 11044 | 子 agent、记忆、技能、摘要、文件系统等中间件 |
+| backends/ | 8116 | 文件系统、沙箱、存储、LangSmith 等后端 |
+| profiles/ | 4431 | OpenAI / Anthropic / NVIDIA 等模型 profile |
+| graph.py | 944 | LangGraph agent 图定义 |
+| 其他核心 | 984 | _models / _tools / _messages_reducer / _version 等 |
+
+### 技术栈
+
+| 层级 | 技术选型 |
+|---|---|
+| 前端 | React 18 + TypeScript + Vite + Ant Design |
+| 后端 | FastAPI + Python 3.11 + Pydantic v2 |
+| Agent 内核 | LangGraph + LangChain + OpenAI SDK |
+| MCP | Streamable HTTP + Legacy SSE 双协议 |
+| 可观测性 | OpenTelemetry + OTLP/gRPC + Tempo + Grafana |
+| 存储 | SQLite（会话/检查点）+ JSON（配置） |
+| 网关 | Higress AI 网关（模型路由 + MCP 网关） |
+
+### 关键自研贡献点
+
+1. **W3C Trace 上下文透传**：通过重写 httpx `send()` 方法 + 流式响应 `attach/detach`，解决 LangGraph 异步调度中 contextvars 丢失
+2. **MCP 双协议兼容**：同时支持标准 Streamable HTTP 和 Legacy SSE Transport
+3. **OTel 配置前端化**：支持运行时热更新 OTLP endpoint 和采样率
+4. **流式响应链路修复**：解决 FastAPI `StreamingResponse` 中 span 提前退出导致 MCP 调用无法串链
+5. **错误降级策略**：实现 MCP 协议错误分类与有界重试
+6. **完整前端管理界面**：6 个核心页面 + 配置热更新
+
+### 架构特点
+
+本项目采用**"开源内核 + 自研平台"**架构：
+- **Agent 编排能力**完全复用开源 `deepagents` 框架（占代码量 78.8%）
+- **平台服务与前端**全部自研（占代码量 21.2%），聚焦于 MCP 管理、可观测性、会话管理、配置管理等企业级需求
+- 自研代码集中在**集成层**而非**内核层**，符合"不重复造轮子"的原则
+
 ## 快速开始
 
 ### 1. 环境要求

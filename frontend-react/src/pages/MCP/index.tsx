@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Card,
   Table,
   Button,
   Space,
@@ -9,8 +8,6 @@ import {
   Form,
   Input,
   message,
-  Descriptions,
-  Collapse,
   Select,
   Switch,
   Popconfirm,
@@ -19,26 +16,25 @@ import {
 } from 'antd';
 import {
   ReloadOutlined,
-  ApiOutlined,
   PlusOutlined,
   EditOutlined,
   DeleteOutlined,
 } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
 import { mcpApi } from '../../api/mcp';
 import type { MCPServer, MCPServerCreateRequest } from '../../types';
 
 const { TextArea } = Input;
 const { Option } = Select;
-const { Text, Paragraph } = Typography;
+const { Text } = Typography;
 
 const MCP: React.FC = () => {
   const [servers, setServers] = useState<MCPServer[]>([]);
   const [loading, setLoading] = useState(false);
-  const [detailVisible, setDetailVisible] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editingServer, setEditingServer] = useState<MCPServer | null>(null);
-  const [selectedServer, setSelectedServer] = useState<MCPServer | null>(null);
   const [form] = Form.useForm();
+  const navigate = useNavigate();
 
   useEffect(() => {
     loadServers();
@@ -69,8 +65,7 @@ const MCP: React.FC = () => {
   };
 
   const handleViewDetail = (server: MCPServer) => {
-    setSelectedServer(server);
-    setDetailVisible(true);
+    navigate(`/mcp/${server.server_id}`);
   };
 
   const openCreate = () => {
@@ -160,38 +155,9 @@ const MCP: React.FC = () => {
       setServers((prev) =>
         prev.map((s) => (s.server_id === server.server_id ? { ...s, tools } : s)),
       );
-      if (selectedServer?.server_id === server.server_id) {
-        setSelectedServer({ ...server, tools });
-      }
     } catch (error: any) {
       message.error(error.message || '工具刷新失败');
     }
-  };
-
-  // Render JSON schema in a scrollable, word-wrapping container
-  const renderSchema = (schema: any) => {
-    if (!schema || Object.keys(schema).length === 0) {
-      return <Text type="secondary">无参数</Text>;
-    }
-    const jsonStr = JSON.stringify(schema, null, 2);
-    return (
-      <pre
-        style={{
-          fontSize: 12,
-          margin: 0,
-          maxHeight: 200,
-          overflow: 'auto',
-          whiteSpace: 'pre-wrap',
-          wordBreak: 'break-all',
-          background: '#fafafa',
-          padding: 8,
-          borderRadius: 4,
-          border: '1px solid #f0f0f0',
-        }}
-      >
-        {jsonStr}
-      </pre>
-    );
   };
 
   const columns = [
@@ -279,19 +245,30 @@ const MCP: React.FC = () => {
 
   return (
     <div>
-      <Card
-        title="MCP 服务管理"
-        extra={
+      <div className="md-card" style={{ overflow: 'hidden' }}>
+        <div style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--md-border-light)', flexWrap: 'wrap', gap: 12 }}>
+          <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--md-text-primary)' }}>MCP 服务管理</span>
           <Space>
-            <Button icon={<ReloadOutlined />} onClick={handleRefresh} loading={loading}>
+            <Button 
+              icon={<ReloadOutlined />} 
+              onClick={handleRefresh} 
+              loading={loading} 
+              className="md-button-outlined"
+              style={{ borderRadius: 8 }}
+            >
               刷新
             </Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            <Button 
+              type="primary" 
+              icon={<PlusOutlined />} 
+              onClick={openCreate} 
+              className="md-button-tonal"
+              style={{ borderRadius: 8, height: 36, padding: '0 20px' }}
+            >
               新建 MCP 服务
             </Button>
           </Space>
-        }
-      >
+        </div>
         <Table
           columns={columns}
           dataSource={servers}
@@ -300,8 +277,9 @@ const MCP: React.FC = () => {
           scroll={{ x: 1020 }}
           pagination={{ pageSize: 10, showTotal: (t) => `共 ${t} 条` }}
           size="middle"
+          style={{ padding: '0 8px' }}
         />
-      </Card>
+      </div>
 
       <Modal
         title={editingServer ? '编辑 MCP 服务' : '新建 MCP 服务'}
@@ -357,97 +335,6 @@ const MCP: React.FC = () => {
             <TextArea rows={3} placeholder='{}' />
           </Form.Item>
         </Form>
-      </Modal>
-
-      <Modal
-        title={
-          <Space>
-            <ApiOutlined />
-            <span>{selectedServer?.name}</span>
-          </Space>
-        }
-        open={detailVisible}
-        onCancel={() => setDetailVisible(false)}
-        footer={null}
-        width={{ xs: '95%', sm: '90%', md: 880, lg: 960 }}
-        destroyOnClose
-      >
-        {selectedServer && (
-          <div>
-            <Descriptions
-              bordered
-              column={{ xs: 1, sm: 2 }}
-              size="small"
-              style={{ marginBottom: 16 }}
-            >
-              <Descriptions.Item label="服务ID">
-                <Text copyable style={{ fontSize: 12 }}>
-                  {selectedServer.server_id}
-                </Text>
-              </Descriptions.Item>
-              <Descriptions.Item label="状态">
-                <Tag color={selectedServer.status === 'online' ? 'success' : 'error'}>
-                  {selectedServer.status === 'online' ? '在线' : '离线'}
-                </Tag>
-              </Descriptions.Item>
-              <Descriptions.Item label="URL" span={{ xs: 1, sm: 2 }}>
-                <Text copyable style={{ fontSize: 12, wordBreak: 'break-all' }}>
-                  {selectedServer.url}
-                </Text>
-              </Descriptions.Item>
-              <Descriptions.Item label="协议">{selectedServer.protocol}</Descriptions.Item>
-              <Descriptions.Item label="传输方式">{selectedServer.transport}</Descriptions.Item>
-              {selectedServer.description && (
-                <Descriptions.Item label="描述" span={{ xs: 1, sm: 2 }}>
-                  {selectedServer.description}
-                </Descriptions.Item>
-              )}
-            </Descriptions>
-
-            <Collapse
-              defaultActiveKey={['tools']}
-              items={[
-                {
-                  key: 'tools',
-                  label: `工具列表 (${selectedServer.tools?.length || 0})`,
-                  children:
-                    selectedServer.tools && selectedServer.tools.length > 0 ? (
-                      <div style={{ overflowX: 'auto' }}>
-                        {selectedServer.tools.map((tool, idx) => (
-                          <Card
-                            key={tool.name}
-                            size="small"
-                            style={{ marginBottom: 8 }}
-                            title={
-                              <Space>
-                                <Tag color="blue">{idx + 1}</Tag>
-                                <Text strong>{tool.name}</Text>
-                              </Space>
-                            }
-                          >
-                            <div style={{ marginBottom: 8 }}>
-                              <Text type="secondary">描述：</Text>
-                              <Paragraph style={{ margin: '4px 0 0', wordBreak: 'break-word' }}>
-                                {tool.description || '无描述'}
-                              </Paragraph>
-                            </div>
-                            <div>
-                              <Text type="secondary">参数：</Text>
-                              <div style={{ marginTop: 4 }}>{renderSchema(tool.inputSchema)}</div>
-                            </div>
-                          </Card>
-                        ))}
-                      </div>
-                    ) : (
-                      <div style={{ textAlign: 'center', padding: 24, color: '#999' }}>
-                        暂无工具，请点击「刷新」按钮获取
-                      </div>
-                    ),
-                },
-              ]}
-            />
-          </div>
-        )}
       </Modal>
     </div>
   );

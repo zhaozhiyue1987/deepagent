@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Table, Button, Space, Tag, Modal, Form, Input, Select, Switch, message, Popconfirm, Card } from 'antd';
+import { Table, Button, Space, Tag, Modal, Form, Input, Select, Switch, message, Popconfirm } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, CheckCircleOutlined, StopOutlined, LockOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { appsApi } from '../../api/apps';
@@ -196,7 +196,13 @@ const Apps: React.FC = () => {
       fixed: 'right' as const,
       render: (_: any, record: App) => (
         <Space size="small">
-          <Button type="link" size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)}>
+          <Button 
+            type="link" 
+            size="small" 
+            icon={<EditOutlined />} 
+            onClick={() => handleEdit(record)}
+            style={{ borderRadius: 6, fontSize: 13 }}
+          >
             编辑
           </Button>
           <Button 
@@ -204,12 +210,25 @@ const Apps: React.FC = () => {
             size="small"
             icon={record.status === 'active' ? <StopOutlined /> : <CheckCircleOutlined />}
             onClick={() => handleToggleStatus(record)}
+            style={{ borderRadius: 6, fontSize: 13 }}
           >
             {record.status === 'active' ? '停用' : '激活'}
           </Button>
           {record.status === 'inactive' ? (
-            <Popconfirm title="确定删除此应用吗？" onConfirm={() => handleDelete(record.id, record.name)}>
-              <Button type="link" size="small" danger icon={<DeleteOutlined />}>
+            <Popconfirm 
+              title="确定删除此应用吗？" 
+              onConfirm={() => handleDelete(record.id, record.name)}
+              okText="删除"
+              cancelText="取消"
+              okButtonProps={{ danger: true }}
+            >
+              <Button 
+                type="link" 
+                size="small" 
+                danger 
+                icon={<DeleteOutlined />}
+                style={{ borderRadius: 6, fontSize: 13 }}
+              >
                 删除
               </Button>
             </Popconfirm>
@@ -221,6 +240,7 @@ const Apps: React.FC = () => {
               icon={<LockOutlined />}
               disabled
               title="请先停用应用再删除"
+              style={{ borderRadius: 6, fontSize: 13 }}
             >
               删除
             </Button>
@@ -231,15 +251,20 @@ const Apps: React.FC = () => {
   ];
 
   return (
-    <div>
-      <Card
-        title="应用管理"
-        extra={
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--md-card-gap)' }}>
+      <div className="md-card" style={{ overflow: 'hidden' }}>
+        <div style={{ padding: '20px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--md-border-light)' }}>
+          <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--md-text-primary)' }}>应用管理</span>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={handleCreate}
+            className="md-button-tonal"
+            style={{ borderRadius: 8, height: 36, padding: '0 20px' }}
+          >
             创建应用
           </Button>
-        }
-      >
+        </div>
         <Table
           columns={columns}
           dataSource={apps}
@@ -247,8 +272,9 @@ const Apps: React.FC = () => {
           loading={loading}
           scroll={{ x: 1000 }}
           pagination={{ pageSize: 10, showTotal: (t) => `共 ${t} 条` }}
+          style={{ padding: '16px 20px' }}
         />
-      </Card>
+      </div>
 
       <Modal
         title={editingApp ? '编辑应用' : '创建应用'}
@@ -270,8 +296,6 @@ const Apps: React.FC = () => {
           <Form.Item name="model" label="模型" rules={[{ required: true }]}>
             <Select placeholder="选择模型">
               <Select.Option value="max01">max01</Select.Option>
-              <Select.Option value="gpt-4">gpt-4</Select.Option>
-              <Select.Option value="claude-3">claude-3</Select.Option>
             </Select>
           </Form.Item>
           <Form.Item name="mcp_servers" label="关联 MCP 服务">
@@ -282,9 +306,6 @@ const Apps: React.FC = () => {
                 </Select.Option>
               ))}
             </Select>
-          </Form.Item>
-          <Form.Item name="tools" label="关联 MCP 工具">
-            <Select mode="tags" placeholder="输入工具名称" />
           </Form.Item>
           <Form.Item name="skills" label="关联技能">
             <Select mode="multiple" placeholder="选择技能">

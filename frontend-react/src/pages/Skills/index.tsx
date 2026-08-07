@@ -148,15 +148,36 @@ const Skills: React.FC = () => {
       title: '操作',
       key: 'action',
       render: (_: any, record: Skill) => (
-        <Space>
-          <Button type="link" icon={<EyeOutlined />} onClick={() => handleViewDetail(record)}>
+        <Space size="small">
+          <Button 
+            type="link" 
+            icon={<EyeOutlined />} 
+            onClick={() => handleViewDetail(record)}
+            style={{ borderRadius: 6, fontSize: 13 }}
+          >
             查看
           </Button>
-          <Button type="link" icon={<EditOutlined />} onClick={() => handleEdit(record)}>
+          <Button 
+            type="link" 
+            icon={<EditOutlined />} 
+            onClick={() => handleEdit(record)}
+            style={{ borderRadius: 6, fontSize: 13 }}
+          >
             编辑
           </Button>
-          <Popconfirm title="确定删除此技能吗？" onConfirm={() => handleDelete(record.id)}>
-            <Button type="link" danger icon={<DeleteOutlined />}>
+          <Popconfirm 
+            title="确定删除此技能吗？" 
+            onConfirm={() => handleDelete(record.id)}
+            okText="删除"
+            cancelText="取消"
+            okButtonProps={{ danger: true }}
+          >
+            <Button 
+              type="link" 
+              danger 
+              icon={<DeleteOutlined />}
+              style={{ borderRadius: 6, fontSize: 13 }}
+            >
               删除
             </Button>
           </Popconfirm>
@@ -167,9 +188,9 @@ const Skills: React.FC = () => {
 
   return (
     <div>
-      <Card
-        title="技能管理"
-        extra={
+      <div className="md-card" style={{ overflow: 'hidden' }}>
+        <div style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--md-border-light)', flexWrap: 'wrap', gap: 12 }}>
+          <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--md-text-primary)' }}>技能管理</span>
           <Space>
             <Upload
               customRequest={handleUpload}
@@ -178,24 +199,35 @@ const Skills: React.FC = () => {
               accept=".zip"
               showUploadList={false}
             >
-              <Button icon={<UploadOutlined />} loading={uploadLoading}>
+              <Button 
+                icon={<UploadOutlined />} 
+                loading={uploadLoading} 
+                className="md-button-outlined"
+                style={{ borderRadius: 8 }}
+              >
                 上传离线包
               </Button>
             </Upload>
-            <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
+            <Button 
+              type="primary" 
+              icon={<PlusOutlined />} 
+              onClick={handleCreate} 
+              className="md-button-tonal"
+              style={{ borderRadius: 8, height: 36, padding: '0 20px' }}
+            >
               创建技能
             </Button>
           </Space>
-        }
-      >
+        </div>
         <Table
           columns={columns}
           dataSource={skills}
           rowKey="id"
           loading={loading}
           pagination={{ pageSize: 10, showTotal: (t) => `共 ${t} 条` }}
+          style={{ padding: '0 8px' }}
         />
-      </Card>
+      </div>
 
       <Modal
         title={editingSkill ? '编辑技能' : '创建技能'}

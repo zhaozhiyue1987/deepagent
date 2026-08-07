@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Table, Button, Space, Tag, Modal, Form, Input, Select, message, Popconfirm, Card } from 'antd';
+import { Table, Button, Space, Tag, Modal, Form, Input, Select, message, Popconfirm } from 'antd';
 import { PlusOutlined, DeleteOutlined, InboxOutlined, MessageOutlined } from '@ant-design/icons';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { ColumnsType } from 'antd/es/table';
@@ -13,6 +13,7 @@ const Sessions: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [filterAppId, setFilterAppId] = useState<string | undefined>(undefined);
+  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [form] = Form.useForm();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -37,7 +38,8 @@ const Sessions: React.FC = () => {
         params.app_id = filterAppId;
       }
       const res = await sessionsApi.list(params);
-      setSessions(res.items || []);
+      const list = (res.items || []).slice().sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+      setSessions(list);
     } catch (error) {
       message.error('加载会话列表失败');
     } finally {
@@ -57,11 +59,13 @@ const Sessions: React.FC = () => {
   const handleCreate = async () => {
     try {
       const values = await form.validateFields();
-      await sessionsApi.create(values);
+      const newSession = await sessionsApi.create(values);
       message.success('创建成功');
       setModalVisible(false);
       form.resetFields();
       loadSessions();
+      // 跳转到新创建的会话
+      navigate(`/chat?session=${newSession.id}`);
     } catch (error) {
       message.error('创建失败');
     }
@@ -85,6 +89,34 @@ const Sessions: React.FC = () => {
     } catch (error) {
       message.error('归档失败');
     }
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedRowKeys.length === 0) {
+      message.warning('请先选择要删除的会话');
+      return;
+    }
+    Modal.confirm({
+      title: '确认批量删除',
+      content: `确定要删除选中的 ${selectedRowKeys.length} 个会话吗？此操作不可恢复。`,
+      okText: '删除',
+      okButtonProps: { danger: true },
+      cancelText: '取消',
+      onOk: async () => {
+        try {
+          setLoading(true);
+          await Promise.all(selectedRowKeys.map(key => sessionsApi.delete(key as string)));
+          message.success(`成功删除 ${selectedRowKeys.length} 个会话`);
+          setSelectedRowKeys([]);
+          loadSessions();
+        } catch (error) {
+          message.error('部分会话删除失败');
+          loadSessions();
+        } finally {
+          setLoading(false);
+        }
+      },
+    });
   };
 
   const columns: ColumnsType<Session> = [
@@ -124,10 +156,12 @@ const Sessions: React.FC = () => {
       ),
     },
     {
-      title: '创建时间',
-      dataIndex: 'created_at',
-      key: 'created_at',
+      title: '更新时间',
+      dataIndex: 'updated_at',
+      key: 'updated_at',
       width: 180,
+      sorter: (a: Session, b: Session) => (a.updated_at || '').localeCompare(b.updated_at || ''),
+      defaultSortOrder: 'descend' as const,
       render: (time: string) => new Date(time).toLocaleString('zh-CN'),
     },
     {
@@ -154,18 +188,19 @@ const Sessions: React.FC = () => {
   ];
 
   return (
-    <div>
-      <Card
-        title="会话管理"
-        extra={
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--md-card-gap)' }}>
+      <div className="md-card" style={{ overflow: 'hidden' }}>
+        <div style={{ padding: '20px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--md-border-light)', flexWrap: 'wrap', gap: 12 }}>
+          <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--md-text-primary)' }}>会话管理</span>
           <Space>
             <Select
               allowClear
               placeholder="按应用筛选"
-              style={{ width: 200 }}
+              style={{ width: 180 }}
               value={filterAppId}
               onChange={(val) => {
                 setFilterAppId(val);
+                setSelectedRowKeys([]);
                 if (val) {
                   setSearchParams({ app_id: val });
                 } else {
@@ -174,12 +209,28 @@ const Sessions: React.FC = () => {
               }}
               options={apps.map(a => ({ label: a.name, value: a.id }))}
             />
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setModalVisible(true)}>
+            {selectedRowKeys.length > 0 && (
+              <Button 
+                danger 
+                icon={<DeleteOutlined />} 
+                onClick={handleBatchDelete} 
+                className="md-button-outlined"
+                style={{ borderRadius: 8 }}
+              >
+                批量删除 ({selectedRowKeys.length})
+              </Button>
+            )}
+            <Button 
+              type="primary" 
+              icon={<PlusOutlined />} 
+              onClick={() => setModalVisible(true)} 
+              className="md-button-tonal"
+              style={{ borderRadius: 8, height: 36, padding: '0 20px' }}
+            >
               创建会话
             </Button>
           </Space>
-        }
-      >
+        </div>
         <Table
           columns={columns}
           dataSource={sessions}
@@ -187,8 +238,13 @@ const Sessions: React.FC = () => {
           loading={loading}
           scroll={{ x: 1000 }}
           pagination={{ pageSize: 10, showTotal: (t) => `共 ${t} 条` }}
+          rowSelection={{
+            selectedRowKeys,
+            onChange: (keys) => setSelectedRowKeys(keys),
+          }}
+          style={{ padding: '0 8px' }}
         />
-      </Card>
+      </div>
 
       <Modal
         title="创建会话"
