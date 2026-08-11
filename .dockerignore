@@ -1,0 +1,30 @@
+# Python
+**/__pycache__/
+**/*.pyc
+**/.venv/
+**/.pytest_cache/
+**/.ruff_cache/
+
+# Node
+**/node_modules/
+**/dist/
+
+# Git
+.git/
+.gitignore
+
+# IDE
+.vscode/
+.idea/
+
+# 文档（非运行时必需）
+**/*.md
+!frontend-react/README.md
+
+# 临时文件
+**/*.log
+**/debug_stream*.py
+**/.DS_Store
+
+# Docker 自身（保留 Dockerfile 和 requirements）
+docker-compose.yml

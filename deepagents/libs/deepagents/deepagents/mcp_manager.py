@@ -186,18 +186,15 @@ class MCPServerManager:
         if not base_url:
             raise ValueError(f"MCP server {server_id} has no base_url")
 
-        # Use TraceInjectingAsyncClient to inject traceparent + X-Agent-* headers
-        # via send() override, robust against async context loss in LangGraph.
-        async with TraceInjectingAsyncClient(proxy=None, timeout=server.timeout) as client:
+        # Use a plain httpx client for MCP transport. The MCP gateway currently
+        # returns 502 when traceparent/X-Agent-* headers are injected into the
+        # SSE stream, so we avoid TraceInjectingAsyncClient here.
+        async with httpx.AsyncClient(proxy=None, timeout=server.timeout) as client:
             headers = {
                 "Content-Type": "application/json",
                 "Accept": "application/json, text/event-stream",
             }
             headers.update(server.headers)
-
-            # 注入 W3C traceparent 和业务身份头，使网关 MCP span 正确串链
-            from deepagents.otel_config import inject_trace_and_business_headers
-            inject_trace_and_business_headers(headers)
 
             if transport == "sse":
                 # SSE MCP transport: GET stream to obtain POST endpoint, then

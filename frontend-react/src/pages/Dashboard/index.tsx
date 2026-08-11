@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Table, Tag, Button } from 'antd';
+import { Table, Tag, Button, Spin } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import {
   AppstoreOutlined,
@@ -14,10 +14,10 @@ import { mcpApi } from '../../api/mcp';
 import type { App, Session, MCPServer } from '../../types';
 
 const statCards = [
-  { key: 'appTotal', label: '应用总数', icon: <AppstoreOutlined />, color: '#1a73e8', bg: '#e8f0fe' },
-  { key: 'activeAppCount', label: '活跃应用', icon: <CheckCircleOutlined />, color: '#188038', bg: '#e6f4ea' },
-  { key: 'sessionTotal', label: '会话总数', icon: <MessageOutlined />, color: '#9334e6', bg: '#f3e8fd' },
-  { key: 'activeSessionCount', label: '活跃会话', icon: <ClockCircleOutlined />, color: '#f9ab00', bg: '#fef7e0' },
+  { key: 'appTotal', label: '应用总数', icon: <AppstoreOutlined /> },
+  { key: 'activeAppCount', label: '活跃应用', icon: <CheckCircleOutlined /> },
+  { key: 'sessionTotal', label: '会话总数', icon: <MessageOutlined /> },
+  { key: 'activeSessionCount', label: '活跃会话', icon: <ClockCircleOutlined /> },
 ];
 
 const Dashboard: React.FC = () => {
@@ -60,133 +60,112 @@ const Dashboard: React.FC = () => {
   const stats: Record<string, number> = { appTotal, activeAppCount, sessionTotal, activeSessionCount };
 
   const appColumns = [
-    { title: '应用名称', dataIndex: 'name', key: 'name', render: (name: string) => <span style={{ fontWeight: 500 }}>{name}</span> },
+    { title: '应用名称', dataIndex: 'name', key: 'name', render: (name: string) => <span style={{ fontWeight: 500, color: 'var(--ac-fg)' }}>{name}</span> },
     {
-      title: '状态', dataIndex: 'status', key: 'status',
+      title: '状态', dataIndex: 'status', key: 'status', width: 90,
       render: (status: string) => (
-        <Tag color={status === 'active' ? 'success' : 'default'} style={{ borderRadius: 4, fontSize: 12 }}>
+        <Tag color={status === 'active' ? 'success' : 'default'} style={{ borderRadius: 4, fontSize: 12, margin: 0 }}>
           {status === 'active' ? '运行中' : '已停用'}
         </Tag>
       ),
     },
-    { title: '模型', dataIndex: 'model', key: 'model', render: (m: string) => <span style={{ color: 'var(--md-text-secondary)' }}>{m}</span> },
+    { title: '模型', dataIndex: 'model', key: 'model', width: 90, render: (m: string) => <span style={{ color: 'var(--ac-fg-muted)' }}>{m}</span> },
     {
-      title: '工具数', key: 'tools',
+      title: '工具数', key: 'tools', width: 70,
       render: (_: any, record: App) => {
         const builtinCount = record.tools?.length || 0;
         const mcpToolCount = (record.mcp_servers || []).reduce((sum, sid) => {
           const server = mcpServers.find(s => s.id === sid);
           return sum + (server?.tools?.length || 0);
         }, 0);
-        return <span className="md-tabular">{builtinCount + mcpToolCount}</span>;
+        return <span className="ac-mono" style={{ color: 'var(--ac-fg)' }}>{builtinCount + mcpToolCount}</span>;
       },
     },
   ];
 
   const sessionColumns = [
-    { title: '会话标题', dataIndex: 'title', key: 'title', render: (title: string) => <span style={{ fontWeight: 500 }}>{title || '未命名会话'}</span> },
-    { title: '应用', dataIndex: 'app_id', key: 'app_id', render: (id: string) => <span style={{ color: 'var(--md-text-secondary)' }}>{apps.find(a => a.id === id)?.name || id}</span> },
+    { title: '会话标题', dataIndex: 'title', key: 'title', render: (title: string) => <span style={{ fontWeight: 500, color: 'var(--ac-fg)' }}>{title || '未命名会话'}</span> },
+    { title: '应用', dataIndex: 'app_id', key: 'app_id', render: (id: string) => <span style={{ color: 'var(--ac-fg-muted)' }}>{apps.find(a => a.id === id)?.name || id}</span> },
     {
-      title: '状态', dataIndex: 'status', key: 'status',
+      title: '状态', dataIndex: 'status', key: 'status', width: 80,
       render: (status: string) => (
-        <Tag color={status === 'active' ? 'processing' : 'default'} style={{ borderRadius: 4, fontSize: 12 }}>
+        <Tag color={status === 'active' ? 'processing' : 'default'} style={{ borderRadius: 4, fontSize: 12, margin: 0 }}>
           {status === 'active' ? '活跃' : '已归档'}
         </Tag>
       ),
     },
     {
-      title: '创建时间', dataIndex: 'created_at', key: 'created_at',
-      render: (time: string) => <span className="md-tabular" style={{ color: 'var(--md-text-secondary)', fontSize: 13 }}>{new Date(time).toLocaleString('zh-CN')}</span>,
+      title: '更新时间', dataIndex: 'updated_at', key: 'updated_at', width: 150,
+      render: (time: string) => <span className="ac-mono" style={{ color: 'var(--ac-fg-muted)', fontSize: 12 }}>{time ? new Date(time).toLocaleString('zh-CN') : '-'}</span>,
     },
     {
-      title: '操作', key: 'action', width: 100,
+      title: '操作', key: 'action', width: 80,
       render: (_: any, record: Session) => (
-        <Button
-          type="link"
-          size="small"
-          icon={<ArrowRightOutlined />}
-          onClick={() => navigate(`/chat?session=${record.id}`)}
-        >
+        <Button type="link" size="small" icon={<ArrowRightOutlined />} onClick={() => navigate(`/chat?session=${record.id}`)} style={{ padding: 0, height: 24 }}>
           进入
         </Button>
       ),
     },
   ];
 
+  if (loading) {
+    return (
+      <div className="ac-loading">
+        <Spin size="large" />
+      </div>
+    );
+  }
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--md-card-gap)' }}>
-      {/* Stat cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--md-card-gap)' }}>
-        {statCards.map((card, idx) => (
-          <div
-            key={card.key}
-            className="md-card md-card-interactive md-fade-in"
-            style={{
-              padding: '24px 28px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 20,
-              animationDelay: `${idx * 50}ms`,
-              animationFillMode: 'backwards',
-            }}
-          >
-            <div
-              style={{
-                width: 56,
-                height: 56,
-                borderRadius: 14,
-                background: card.bg,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 26,
-                color: card.color,
-                flexShrink: 0,
-                transition: 'transform var(--md-duration-medium) var(--md-easing-standard)',
-              }}
-            >
-              {card.icon}
-            </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 14, color: 'var(--md-text-secondary)', fontWeight: 500, marginBottom: 8 }}>
-                {card.label}
-              </div>
-              <div style={{ fontSize: 36, fontWeight: 600, color: 'var(--md-text-primary)', lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>
-                {stats[card.key]}
-              </div>
+    <div className="ac-page">
+      {/* 统计卡 */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--ac-card-gap)' }}>
+        {statCards.map((card) => (
+          <div key={card.key} className="ac-stat ac-fade-in" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <div className="ac-stat-icon">{card.icon}</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="ac-stat-label">{card.label}</div>
+              <div className="ac-stat-value">{stats[card.key]}</div>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Tables */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 480px), 1fr))', gap: 'var(--md-card-gap)' }}>
-        <div className="md-card" style={{ overflow: 'hidden' }}>
-          <div style={{ padding: '20px 28px 16px', borderBottom: '1px solid var(--md-border-light)' }}>
-            <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--md-text-primary)' }}>最近应用</span>
+      {/* 表格区 */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 480px), 1fr))', gap: 'var(--ac-card-gap)' }}>
+        {/* 最近应用 */}
+        <div className="ac-card" style={{ overflow: 'hidden' }}>
+          <div className="ac-card-head">
+            <span className="ac-card-title">最近应用</span>
+            <Button type="link" size="small" onClick={() => navigate('/apps')} style={{ padding: 0, height: 24 }}>
+              查看全部
+            </Button>
           </div>
           <Table
             columns={appColumns}
             dataSource={apps.slice(0, 5)}
             rowKey="id"
-            loading={loading}
             pagination={false}
             size="small"
-            style={{ padding: '16px 20px' }}
+            style={{ padding: '0 4px' }}
           />
         </div>
-        <div className="md-card" style={{ overflow: 'hidden' }}>
-          <div style={{ padding: '20px 28px 16px', borderBottom: '1px solid var(--md-border-light)' }}>
-            <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--md-text-primary)' }}>最近会话</span>
+
+        {/* 最近会话 */}
+        <div className="ac-card" style={{ overflow: 'hidden' }}>
+          <div className="ac-card-head">
+            <span className="ac-card-title">最近会话</span>
+            <Button type="link" size="small" onClick={() => navigate('/sessions')} style={{ padding: 0, height: 24 }}>
+              查看全部
+            </Button>
           </div>
           <Table
             columns={sessionColumns}
             dataSource={sessions.slice(0, 5)}
             rowKey="id"
-            loading={loading}
             pagination={false}
             size="small"
-            style={{ padding: '16px 20px' }}
+            style={{ padding: '0 4px' }}
           />
         </div>
       </div>

@@ -1,0 +1,43 @@
+# DeepAgent 一键部署 —— Docker Desktop
+# 使用方法：
+#   1. 修改 .env 中的模型/MCP 网关地址
+#   2. docker compose up --build
+#   3. 浏览器访问 http://localhost:3000
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+    container_name: deepagent-backend
+    ports:
+      - "18800:18800"
+    volumes:
+      # 持久化数据（会话、应用配置、MCP 配置等）
+      - deepagent-data:/app/data
+    environment:
+      - HOST=0.0.0.0
+      - PORT=18800
+      - DEEPAGENT_DATA_DIR=/app/data
+      - NO_PROXY=127.0.0.1,localhost,host.docker.internal
+      # 模型网关地址（在 .env 中配置，默认指向宿主机 8080）
+      - MODEL_BASE_URL=${MODEL_BASE_URL:-http://host.docker.internal:8080/max01/v1}
+      - MODEL_API_KEY=${MODEL_API_KEY:-dzyxwyk1234123124}
+      - MODEL_NAME=${MODEL_NAME:-max01}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile
+    container_name: deepagent-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  deepagent-data:

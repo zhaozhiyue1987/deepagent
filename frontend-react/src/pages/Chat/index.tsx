@@ -182,14 +182,14 @@ const Chat: React.FC = () => {
         {hasReasoning && (
           <div style={{
             padding: '10px 14px',
-            borderRadius: 8,
-            background: 'var(--md-green-light)',
-            border: '1px solid rgba(24, 128, 56, 0.12)',
+            borderRadius: 6,
+            background: 'var(--ac-accent-bg)',
+            border: '1px solid rgba(34, 166, 126, 0.15)',
             fontSize: 13,
             lineHeight: 1.6,
           }}>
-            <Text strong style={{ color: 'var(--md-green)', fontSize: 12, display: 'block', marginBottom: 4 }}>思考过程</Text>
-            <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: '#137333' }}>
+            <Text strong style={{ color: 'var(--ac-accent-text)', fontSize: 12, display: 'block', marginBottom: 4 }}>思考过程</Text>
+            <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: 'var(--ac-accent-active)' }}>
               {msg.reasoningContent}
             </div>
           </div>
@@ -211,15 +211,15 @@ const Chat: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 64px - var(--md-page-padding) * 2)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 56px - var(--ac-page-padding) * 2)' }}>
       {/* Toolbar */}
-      <div className="md-card" style={{ padding: '16px 24px', marginBottom: 'var(--md-card-gap)', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <Text strong style={{ fontSize: 13, color: 'var(--md-text-secondary)' }}>应用</Text>
+      <div className="ac-card" style={{ padding: '12px var(--ac-card-padding)', marginBottom: 'var(--ac-card-gap)', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <Text strong style={{ fontSize: 13, color: 'var(--ac-fg-muted)' }}>应用</Text>
         <Select style={{ width: 180 }} placeholder="选择应用" value={selectedApp || undefined} onChange={handleAppChange}>
           {apps.map(app => <Select.Option key={app.id} value={app.id}>{app.name}</Select.Option>)}
         </Select>
-        <div style={{ width: 1, height: 20, background: 'var(--md-border-light)', margin: '0 4px' }} />
-        <Text strong style={{ fontSize: 13, color: 'var(--md-text-secondary)' }}>会话</Text>
+        <div style={{ width: 1, height: 20, background: 'var(--ac-border)', margin: '0 4px' }} />
+        <Text strong style={{ fontSize: 13, color: 'var(--ac-fg-muted)' }}>会话</Text>
         <Select style={{ width: 260 }} placeholder="切换会话" value={currentSessionId || undefined} onChange={handleSessionChange} notFoundContent="暂无会话">
           <Select.Option value="">
             <Space><PlusOutlined /><Text type="secondary">新建会话</Text></Space>
@@ -227,62 +227,59 @@ const Chat: React.FC = () => {
           {sessions.map(s => <Select.Option key={s.id} value={s.id}>{formatSessionLabel(s)}</Select.Option>)}
         </Select>
         {currentSessionId && (
-          <Tag color="blue" style={{ borderRadius: 4, fontSize: 12 }}>当前: {currentSessionId.slice(0, 12)}</Tag>
+          <Tag color="green" style={{ borderRadius: 4, fontSize: 12, margin: 0 }}>当前: {currentSessionId.slice(0, 12)}</Tag>
         )}
       </div>
 
       {/* Messages */}
-      <div
-        className="md-card"
-        style={{ flex: 1, overflow: 'auto', padding: 24, marginBottom: 16 }}
-      >
+      <div className="ac-card" style={{ flex: 1, overflow: 'auto', padding: 20, marginBottom: 12 }}>
         {messages.length === 0 ? (
-          <div style={{ textAlign: 'center', color: 'var(--md-text-disabled)', padding: '60px 0' }}>
-            <RobotOutlined style={{ fontSize: 48, marginBottom: 16, opacity: 0.3 }} />
-            <div style={{ fontSize: 15, fontWeight: 500 }}>暂无消息，开始对话吧</div>
+          <div className="ac-empty" style={{ padding: '60px 0' }}>
+            <div className="ac-empty-icon" style={{ width: 56, height: 56 }}>
+              <RobotOutlined style={{ fontSize: 24 }} />
+            </div>
+            <div className="ac-empty-title">暂无消息</div>
+            <div className="ac-empty-desc">选择应用后，在下方输入框开始对话</div>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {messages.map((item, idx) => (
               <div
                 key={idx}
-                className="md-fade-in"
+                className="ac-fade-in"
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: item.role === 'user' ? 'flex-end' : 'flex-start',
                   maxWidth: '100%',
-                  animationDelay: `${idx * 50}ms`,
-                  animationFillMode: 'backwards',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   {item.role === 'assistant' && (
-                    <div style={{ width: 28, height: 28, borderRadius: 8, background: 'var(--md-green-light)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <RobotOutlined style={{ fontSize: 16, color: 'var(--md-green)' }} />
+                    <div style={{ width: 26, height: 26, borderRadius: 6, background: 'var(--ac-accent-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <RobotOutlined style={{ fontSize: 14, color: 'var(--ac-accent-text)' }} />
                     </div>
                   )}
-                  <Tag style={{ borderRadius: 6, fontSize: 12, margin: 0, fontWeight: 500 }} color={item.role === 'user' ? 'blue' : 'green'}>
+                  <Tag color={item.role === 'user' ? 'blue' : 'green'} style={{ borderRadius: 4, fontSize: 12, margin: 0, fontWeight: 500 }}>
                     {item.role === 'user' ? '你' : 'AI'}
                   </Tag>
                   {item.role === 'user' && (
-                    <div style={{ width: 28, height: 28, borderRadius: 8, background: 'var(--md-blue-light)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <UserOutlined style={{ fontSize: 16, color: 'var(--md-blue)' }} />
+                    <div style={{ width: 26, height: 26, borderRadius: 6, background: 'var(--ac-info-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <UserOutlined style={{ fontSize: 14, color: 'var(--ac-info-text)' }} />
                     </div>
                   )}
                 </div>
                 <div style={{
                   maxWidth: '80%',
-                  padding: '14px 18px',
-                  borderRadius: 16,
-                  borderTopLeftRadius: item.role === 'user' ? 16 : 4,
-                  borderTopRightRadius: item.role === 'user' ? 4 : 16,
-                  background: item.role === 'user' ? 'var(--md-blue)' : 'var(--md-bg-gray)',
-                  color: item.role === 'user' ? '#fff' : 'var(--md-text-primary)',
+                  padding: '12px 16px',
+                  borderRadius: 10,
+                  borderTopLeftRadius: item.role === 'user' ? 10 : 4,
+                  borderTopRightRadius: item.role === 'user' ? 4 : 10,
+                  background: item.role === 'user' ? 'var(--ac-accent-strong)' : 'var(--ac-muted-bg)',
+                  color: item.role === 'user' ? '#fff' : 'var(--ac-fg)',
                   fontSize: 14,
                   lineHeight: 1.625,
                   wordBreak: 'break-word',
-                  transition: 'all var(--md-duration-medium) var(--md-easing-standard)',
                 }}>
                   {item.role === 'user' ? item.content : renderAssistantContent(item)}
                 </div>
@@ -294,8 +291,8 @@ const Chat: React.FC = () => {
       </div>
 
       {/* Input */}
-      <div className="md-card" style={{ padding: '20px 24px' }}>
-        <div style={{ display: 'flex', gap: 16, alignItems: 'flex-end' }}>
+      <div className="ac-card" style={{ padding: '16px var(--ac-card-padding)' }}>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end' }}>
           <TextArea
             ref={inputRef}
             value={inputValue}
@@ -304,14 +301,14 @@ const Chat: React.FC = () => {
             placeholder="输入消息，按 Enter 发送，Shift+Enter 换行"
             autoSize={{ minRows: 3, maxRows: 6 }}
             disabled={loading}
-            style={{ flex: 1, borderRadius: 8, fontSize: 15, padding: '12px 16px' }}
+            style={{ flex: 1, borderRadius: 6, fontSize: 14, padding: '10px 14px' }}
           />
           <Button
             type="primary"
             icon={<SendOutlined />}
             onClick={handleSend}
             loading={loading}
-            style={{ height: 48, minWidth: 96, borderRadius: 8, fontSize: 15 }}
+            style={{ height: 44, minWidth: 88 }}
           >
             发送
           </Button>

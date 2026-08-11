@@ -64,7 +64,6 @@ const Sessions: React.FC = () => {
       setModalVisible(false);
       form.resetFields();
       loadSessions();
-      // 跳转到新创建的会话
       navigate(`/chat?session=${newSession.id}`);
     } catch (error) {
       message.error('创建失败');
@@ -124,15 +123,16 @@ const Sessions: React.FC = () => {
       title: '会话ID',
       dataIndex: 'id',
       key: 'id',
-      width: 180,
+      width: 160,
       ellipsis: true,
+      render: (id: string) => <span className="ac-mono" style={{ fontSize: 12, color: 'var(--ac-fg-muted)' }}>{id}</span>,
     },
     {
       title: '标题',
       dataIndex: 'title',
       key: 'title',
       width: 150,
-      render: (title: string) => title || '未命名会话',
+      render: (title: string) => <span style={{ fontWeight: 500, color: 'var(--ac-fg)' }}>{title || '未命名会话'}</span>,
     },
     {
       title: '应用',
@@ -141,16 +141,16 @@ const Sessions: React.FC = () => {
       width: 120,
       render: (appId: string) => {
         const app = apps.find(a => a.id === appId);
-        return app ? app.name : appId;
+        return <span style={{ color: 'var(--ac-fg-muted)' }}>{app ? app.name : appId}</span>;
       },
     },
     {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      width: 100,
+      width: 90,
       render: (status: string) => (
-        <Tag color={status === 'active' ? 'processing' : 'default'}>
+        <Tag color={status === 'active' ? 'processing' : 'default'} style={{ borderRadius: 4, fontSize: 12, margin: 0 }}>
           {status === 'active' ? '活跃' : '已归档'}
         </Tag>
       ),
@@ -159,28 +159,28 @@ const Sessions: React.FC = () => {
       title: '更新时间',
       dataIndex: 'updated_at',
       key: 'updated_at',
-      width: 180,
+      width: 160,
       sorter: (a: Session, b: Session) => (a.updated_at || '').localeCompare(b.updated_at || ''),
       defaultSortOrder: 'descend' as const,
-      render: (time: string) => new Date(time).toLocaleString('zh-CN'),
+      render: (time: string) => <span className="ac-mono" style={{ fontSize: 12, color: 'var(--ac-fg-muted)' }}>{time ? new Date(time).toLocaleString('zh-CN') : '-'}</span>,
     },
     {
       title: '操作',
       key: 'action',
-      width: 220,
+      width: 200,
       fixed: 'right' as const,
       render: (_: any, record: Session) => (
         <Space size="small">
-          <Button type="link" size="small" icon={<MessageOutlined />} onClick={() => navigate(`/chat?session=${record.id}`)}>
+          <Button type="link" size="small" icon={<MessageOutlined />} onClick={() => navigate(`/chat?session=${record.id}`)} style={{ padding: '0 4px', height: 24 }}>
             进入
           </Button>
           {record.status === 'active' && (
             <Popconfirm title="确定归档此会话吗？" onConfirm={() => handleArchive(record.id)}>
-              <Button type="link" size="small" icon={<InboxOutlined />}>归档</Button>
+              <Button type="link" size="small" icon={<InboxOutlined />} style={{ padding: '0 4px', height: 24 }}>归档</Button>
             </Popconfirm>
           )}
           <Popconfirm title="确定删除此会话吗？" onConfirm={() => handleDelete(record.id)}>
-            <Button type="link" size="small" danger icon={<DeleteOutlined />}>删除</Button>
+            <Button type="link" size="small" danger icon={<DeleteOutlined />} style={{ padding: '0 4px', height: 24 }}>删除</Button>
           </Popconfirm>
         </Space>
       ),
@@ -188,10 +188,10 @@ const Sessions: React.FC = () => {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--md-card-gap)' }}>
-      <div className="md-card" style={{ overflow: 'hidden' }}>
-        <div style={{ padding: '20px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--md-border-light)', flexWrap: 'wrap', gap: 12 }}>
-          <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--md-text-primary)' }}>会话管理</span>
+    <div className="ac-page">
+      <div className="ac-card" style={{ overflow: 'hidden' }}>
+        <div className="ac-card-head">
+          <span className="ac-card-title">会话管理</span>
           <Space>
             <Select
               allowClear
@@ -210,23 +210,11 @@ const Sessions: React.FC = () => {
               options={apps.map(a => ({ label: a.name, value: a.id }))}
             />
             {selectedRowKeys.length > 0 && (
-              <Button 
-                danger 
-                icon={<DeleteOutlined />} 
-                onClick={handleBatchDelete} 
-                className="md-button-outlined"
-                style={{ borderRadius: 8 }}
-              >
+              <Button danger icon={<DeleteOutlined />} onClick={handleBatchDelete}>
                 批量删除 ({selectedRowKeys.length})
               </Button>
             )}
-            <Button 
-              type="primary" 
-              icon={<PlusOutlined />} 
-              onClick={() => setModalVisible(true)} 
-              className="md-button-tonal"
-              style={{ borderRadius: 8, height: 36, padding: '0 20px' }}
-            >
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setModalVisible(true)}>
               创建会话
             </Button>
           </Space>
@@ -242,7 +230,7 @@ const Sessions: React.FC = () => {
             selectedRowKeys,
             onChange: (keys) => setSelectedRowKeys(keys),
           }}
-          style={{ padding: '0 8px' }}
+          style={{ padding: '0 4px' }}
         />
       </div>
 

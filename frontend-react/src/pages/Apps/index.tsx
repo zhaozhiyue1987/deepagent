@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Table, Button, Space, Tag, Modal, Form, Input, Select, Switch, message, Popconfirm } from 'antd';
+import { Table, Button, Space, Tag, Modal, Form, Input, Select, Switch, AutoComplete, message, Popconfirm } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, CheckCircleOutlined, StopOutlined, LockOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { appsApi } from '../../api/apps';
 import { skillsApi } from '../../api/skills';
 import { mcpApi } from '../../api/mcp';
+import { configApi } from '../../api/config';
 import type { App, Skill, MCPServer } from '../../types';
 
 const Apps: React.FC = () => {
@@ -14,6 +15,7 @@ const Apps: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editingApp, setEditingApp] = useState<App | null>(null);
+  const [modelOptions, setModelOptions] = useState<{ value: string; label: string }[]>([]);
   const [form] = Form.useForm();
   const navigate = useNavigate();
 
@@ -21,7 +23,19 @@ const Apps: React.FC = () => {
     loadApps();
     loadSkills();
     loadMcpServers();
+    loadModelConfig();
   }, []);
+
+  const loadModelConfig = async () => {
+    try {
+      const cfg = await configApi.getModelConfig();
+      if (cfg.default_model) {
+        setModelOptions([{ value: cfg.default_model, label: cfg.default_model }]);
+      }
+    } catch (error) {
+      console.error('Failed to load model config:', error);
+    }
+  };
 
   const loadApps = async () => {
     try {
@@ -85,7 +99,6 @@ const Apps: React.FC = () => {
     } catch (error: any) {
       const detail = error?.response?.data?.detail || '';
       if (detail.includes('会话')) {
-        // 应用下存在会话，提示用户先删除会话
         Modal.confirm({
           title: '无法删除应用',
           content: (
@@ -142,6 +155,7 @@ const Apps: React.FC = () => {
       dataIndex: 'name',
       key: 'name',
       width: 150,
+      render: (name: string) => <span style={{ fontWeight: 500, color: 'var(--ac-fg)' }}>{name}</span>,
     },
     {
       title: '描述',
@@ -149,20 +163,22 @@ const Apps: React.FC = () => {
       key: 'description',
       ellipsis: true,
       width: 200,
+      render: (desc: string) => <span style={{ color: 'var(--ac-fg-muted)' }}>{desc || '-'}</span>,
     },
     {
       title: '模型',
       dataIndex: 'model',
       key: 'model',
       width: 100,
+      render: (m: string) => <span className="ac-mono" style={{ color: 'var(--ac-fg-muted)' }}>{m}</span>,
     },
     {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      width: 100,
+      width: 90,
       render: (status: string) => (
-        <Tag color={status === 'active' ? 'success' : 'default'}>
+        <Tag color={status === 'active' ? 'success' : 'default'} style={{ borderRadius: 4, fontSize: 12, margin: 0 }}>
           {status === 'active' ? '运行中' : '已停用'}
         </Tag>
       ),
@@ -179,7 +195,7 @@ const Apps: React.FC = () => {
             const server = mcpServers.find((s) => s.server_id === serverId);
             return count + (server?.tools?.length || 0);
           }, 0) || 0;
-        return directTools + mcpToolCount;
+        return <span className="ac-mono">{directTools + mcpToolCount}</span>;
       },
     },
     {
@@ -187,61 +203,41 @@ const Apps: React.FC = () => {
       dataIndex: 'skills',
       key: 'skills',
       width: 80,
-      render: (skills: string[]) => skills?.length || 0,
+      render: (skills: string[]) => <span className="ac-mono">{skills?.length || 0}</span>,
     },
     {
       title: '操作',
       key: 'action',
-      width: 280,
+      width: 260,
       fixed: 'right' as const,
       render: (_: any, record: App) => (
         <Space size="small">
-          <Button 
-            type="link" 
-            size="small" 
-            icon={<EditOutlined />} 
-            onClick={() => handleEdit(record)}
-            style={{ borderRadius: 6, fontSize: 13 }}
-          >
+          <Button type="link" size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)} style={{ padding: '0 4px', height: 24 }}>
             编辑
           </Button>
-          <Button 
-            type="link" 
+          <Button
+            type="link"
             size="small"
             icon={record.status === 'active' ? <StopOutlined /> : <CheckCircleOutlined />}
             onClick={() => handleToggleStatus(record)}
-            style={{ borderRadius: 6, fontSize: 13 }}
+            style={{ padding: '0 4px', height: 24 }}
           >
             {record.status === 'active' ? '停用' : '激活'}
           </Button>
           {record.status === 'inactive' ? (
-            <Popconfirm 
-              title="确定删除此应用吗？" 
+            <Popconfirm
+              title="确定删除此应用吗？"
               onConfirm={() => handleDelete(record.id, record.name)}
               okText="删除"
               cancelText="取消"
               okButtonProps={{ danger: true }}
             >
-              <Button 
-                type="link" 
-                size="small" 
-                danger 
-                icon={<DeleteOutlined />}
-                style={{ borderRadius: 6, fontSize: 13 }}
-              >
+              <Button type="link" size="small" danger icon={<DeleteOutlined />} style={{ padding: '0 4px', height: 24 }}>
                 删除
               </Button>
             </Popconfirm>
           ) : (
-            <Button 
-              type="link" 
-              size="small"
-              danger 
-              icon={<LockOutlined />}
-              disabled
-              title="请先停用应用再删除"
-              style={{ borderRadius: 6, fontSize: 13 }}
-            >
+            <Button type="link" size="small" danger icon={<LockOutlined />} disabled title="请先停用应用再删除" style={{ padding: '0 4px', height: 24 }}>
               删除
             </Button>
           )}
@@ -251,17 +247,11 @@ const Apps: React.FC = () => {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--md-card-gap)' }}>
-      <div className="md-card" style={{ overflow: 'hidden' }}>
-        <div style={{ padding: '20px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--md-border-light)' }}>
-          <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--md-text-primary)' }}>应用管理</span>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={handleCreate}
-            className="md-button-tonal"
-            style={{ borderRadius: 8, height: 36, padding: '0 20px' }}
-          >
+    <div className="ac-page">
+      <div className="ac-card" style={{ overflow: 'hidden' }}>
+        <div className="ac-card-head">
+          <span className="ac-card-title">应用管理</span>
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
             创建应用
           </Button>
         </div>
@@ -272,7 +262,7 @@ const Apps: React.FC = () => {
           loading={loading}
           scroll={{ x: 1000 }}
           pagination={{ pageSize: 10, showTotal: (t) => `共 ${t} 条` }}
-          style={{ padding: '16px 20px' }}
+          style={{ padding: '0 4px' }}
         />
       </div>
 
@@ -294,15 +284,23 @@ const Apps: React.FC = () => {
             <Input.TextArea placeholder="系统提示词" rows={3} />
           </Form.Item>
           <Form.Item name="model" label="模型" rules={[{ required: true }]}>
-            <Select placeholder="选择模型">
-              <Select.Option value="max01">max01</Select.Option>
-            </Select>
+            <AutoComplete
+              options={modelOptions}
+              placeholder="选择或输入模型名称"
+              filterOption={(inputValue, option) =>
+                (option?.value ?? '').toUpperCase().includes(inputValue.toUpperCase())
+              }
+            />
           </Form.Item>
-          <Form.Item name="mcp_servers" label="关联 MCP 服务">
+          <Form.Item
+            name="mcp_servers"
+            label="关联 MCP 服务"
+            tooltip="仅显示已缓存工具的 MCP 服务。若工具数为 0，请先到 MCP 服务页面点击「刷新」获取工具。"
+          >
             <Select mode="multiple" placeholder="选择已配置的 MCP 服务">
               {mcpServers.map(server => (
                 <Select.Option key={server.server_id} value={server.server_id}>
-                  {server.name}
+                  {server.name}（{server.tools?.length || 0} 工具）
                 </Select.Option>
               ))}
             </Select>

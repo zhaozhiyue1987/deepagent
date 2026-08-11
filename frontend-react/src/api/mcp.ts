@@ -70,7 +70,7 @@ export const mcpApi = {
 
   // 刷新 MCP 服务工具列表
   refreshTools: async (serverId: string): Promise<any[]> => {
-    const response = await jsonApi.post(`/api/v1/mcp-servers/${serverId}/tools`);
+    const response = await jsonApi.post(`/api/v1/mcp-servers/${serverId}/tools`, null, { timeout: 120000 });
     return response.data?.tools || [];
   },
 

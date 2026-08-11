@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Card, Table, Button, Space, Tag, Modal, Form, Input, Select, message, Popconfirm, Descriptions, Upload } from 'antd';
+import { Table, Button, Space, Tag, Modal, Form, Input, Select, message, Popconfirm, Descriptions, Upload, Card } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, EyeOutlined, UploadOutlined } from '@ant-design/icons';
 import { skillsApi } from '../../api/skills';
 import type { Skill, SkillCreateRequest } from '../../types';
@@ -70,7 +70,7 @@ const Skills: React.FC = () => {
     try {
       const values = await form.validateFields();
       const metadata = values.metadata ? JSON.parse(values.metadata) : {};
-      
+
       const skillData: SkillCreateRequest = {
         name: values.name,
         description: values.description,
@@ -119,65 +119,56 @@ const Skills: React.FC = () => {
       title: '技能名称',
       dataIndex: 'name',
       key: 'name',
+      render: (name: string) => <span style={{ fontWeight: 500, color: 'var(--ac-fg)' }}>{name}</span>,
     },
     {
       title: '描述',
       dataIndex: 'description',
       key: 'description',
       ellipsis: true,
+      render: (desc: string) => <span style={{ color: 'var(--ac-fg-muted)' }}>{desc || '-'}</span>,
     },
     {
       title: '路径',
       dataIndex: 'path',
       key: 'path',
       ellipsis: true,
+      render: (p: string) => <span className="ac-mono" style={{ fontSize: 12, color: 'var(--ac-fg-muted)' }}>{p}</span>,
     },
     {
       title: '工具数',
       dataIndex: 'tools',
       key: 'tools',
-      render: (tools: string[]) => tools?.length || 0,
+      width: 80,
+      render: (tools: string[]) => <span className="ac-mono">{tools?.length || 0}</span>,
     },
     {
       title: '创建时间',
       dataIndex: 'created_at',
       key: 'created_at',
-      render: (time: string) => new Date(time).toLocaleString('zh-CN'),
+      width: 160,
+      render: (time: string) => <span className="ac-mono" style={{ fontSize: 12, color: 'var(--ac-fg-muted)' }}>{time ? new Date(time).toLocaleString('zh-CN') : '-'}</span>,
     },
     {
       title: '操作',
       key: 'action',
+      width: 220,
       render: (_: any, record: Skill) => (
         <Space size="small">
-          <Button 
-            type="link" 
-            icon={<EyeOutlined />} 
-            onClick={() => handleViewDetail(record)}
-            style={{ borderRadius: 6, fontSize: 13 }}
-          >
+          <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => handleViewDetail(record)} style={{ padding: '0 4px', height: 24 }}>
             查看
           </Button>
-          <Button 
-            type="link" 
-            icon={<EditOutlined />} 
-            onClick={() => handleEdit(record)}
-            style={{ borderRadius: 6, fontSize: 13 }}
-          >
+          <Button type="link" size="small" icon={<EditOutlined />} onClick={() => handleEdit(record)} style={{ padding: '0 4px', height: 24 }}>
             编辑
           </Button>
-          <Popconfirm 
-            title="确定删除此技能吗？" 
+          <Popconfirm
+            title="确定删除此技能吗？"
             onConfirm={() => handleDelete(record.id)}
             okText="删除"
             cancelText="取消"
             okButtonProps={{ danger: true }}
           >
-            <Button 
-              type="link" 
-              danger 
-              icon={<DeleteOutlined />}
-              style={{ borderRadius: 6, fontSize: 13 }}
-            >
+            <Button type="link" size="small" danger icon={<DeleteOutlined />} style={{ padding: '0 4px', height: 24 }}>
               删除
             </Button>
           </Popconfirm>
@@ -187,10 +178,10 @@ const Skills: React.FC = () => {
   ];
 
   return (
-    <div>
-      <div className="md-card" style={{ overflow: 'hidden' }}>
-        <div style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--md-border-light)', flexWrap: 'wrap', gap: 12 }}>
-          <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--md-text-primary)' }}>技能管理</span>
+    <div className="ac-page">
+      <div className="ac-card" style={{ overflow: 'hidden' }}>
+        <div className="ac-card-head">
+          <span className="ac-card-title">技能管理</span>
           <Space>
             <Upload
               customRequest={handleUpload}
@@ -199,22 +190,11 @@ const Skills: React.FC = () => {
               accept=".zip"
               showUploadList={false}
             >
-              <Button 
-                icon={<UploadOutlined />} 
-                loading={uploadLoading} 
-                className="md-button-outlined"
-                style={{ borderRadius: 8 }}
-              >
+              <Button icon={<UploadOutlined />} loading={uploadLoading}>
                 上传离线包
               </Button>
             </Upload>
-            <Button 
-              type="primary" 
-              icon={<PlusOutlined />} 
-              onClick={handleCreate} 
-              className="md-button-tonal"
-              style={{ borderRadius: 8, height: 36, padding: '0 20px' }}
-            >
+            <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
               创建技能
             </Button>
           </Space>
@@ -225,7 +205,7 @@ const Skills: React.FC = () => {
           rowKey="id"
           loading={loading}
           pagination={{ pageSize: 10, showTotal: (t) => `共 ${t} 条` }}
-          style={{ padding: '0 8px' }}
+          style={{ padding: '0 4px' }}
         />
       </div>
 
@@ -250,10 +230,7 @@ const Skills: React.FC = () => {
             <Select mode="tags" placeholder="输入工具名称，按回车添加" />
           </Form.Item>
           <Form.Item name="metadata" label="元数据 (JSON)">
-            <TextArea 
-              placeholder='{"version": "1.0.0", "author": "team"}' 
-              rows={4} 
-            />
+            <TextArea placeholder='{"version": "1.0.0", "author": "team"}' rows={4} />
           </Form.Item>
         </Form>
       </Modal>
@@ -272,10 +249,10 @@ const Skills: React.FC = () => {
               <Descriptions.Item label="名称">{selectedSkill.name}</Descriptions.Item>
               <Descriptions.Item label="路径" span={2}>{selectedSkill.path}</Descriptions.Item>
               <Descriptions.Item label="创建时间">
-                {new Date(selectedSkill.created_at).toLocaleString('zh-CN')}
+                {selectedSkill.created_at ? new Date(selectedSkill.created_at).toLocaleString('zh-CN') : '-'}
               </Descriptions.Item>
               <Descriptions.Item label="更新时间">
-                {new Date(selectedSkill.updated_at).toLocaleString('zh-CN')}
+                {selectedSkill.updated_at ? new Date(selectedSkill.updated_at).toLocaleString('zh-CN') : '-'}
               </Descriptions.Item>
               <Descriptions.Item label="描述" span={2}>{selectedSkill.description}</Descriptions.Item>
             </Descriptions>
@@ -284,21 +261,23 @@ const Skills: React.FC = () => {
               {selectedSkill.tools && selectedSkill.tools.length > 0 ? (
                 <Space wrap>
                   {selectedSkill.tools.map((tool, index) => (
-                    <Tag key={index} color="blue">{tool}</Tag>
+                    <Tag key={index} color="blue" style={{ borderRadius: 4, fontSize: 12, margin: 2 }}>{tool}</Tag>
                   ))}
                 </Space>
               ) : (
-                <div style={{ color: '#999' }}>暂无关联工具</div>
+                <div style={{ color: 'var(--ac-fg-muted)' }}>暂无关联工具</div>
               )}
             </Card>
 
             <Card title="元数据" size="small">
-              <pre style={{ 
-                backgroundColor: '#f5f5f5', 
-                padding: 12, 
-                borderRadius: 4,
+              <pre style={{
+                backgroundColor: 'var(--ac-muted-bg)',
+                padding: 12,
+                borderRadius: 6,
                 overflow: 'auto',
                 fontSize: 12,
+                fontFamily: 'var(--ac-mono)',
+                border: '1px solid var(--ac-border)',
               }}>
                 {JSON.stringify(selectedSkill.metadata, null, 2)}
               </pre>

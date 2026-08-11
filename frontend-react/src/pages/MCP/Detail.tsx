@@ -40,7 +40,6 @@ const MCPDetail: React.FC = () => {
     }
   };
 
-  // Render JSON schema in a scrollable, word-wrapping container
   const renderSchema = (schema: any) => {
     if (!schema || Object.keys(schema).length === 0) {
       return <Text type="secondary">无参数</Text>;
@@ -55,10 +54,11 @@ const MCPDetail: React.FC = () => {
           overflow: 'auto',
           whiteSpace: 'pre-wrap',
           wordBreak: 'break-all',
-          background: '#fafafa',
-          padding: 8,
-          borderRadius: 4,
-          border: '1px solid #f0f0f0',
+          background: 'var(--ac-muted-bg)',
+          padding: 10,
+          borderRadius: 6,
+          border: '1px solid var(--ac-border)',
+          fontFamily: 'var(--ac-mono)',
         }}
       >
         {jsonStr}
@@ -68,7 +68,7 @@ const MCPDetail: React.FC = () => {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 300 }}>
+      <div className="ac-loading">
         <Spin size="large" />
       </div>
     );
@@ -76,53 +76,49 @@ const MCPDetail: React.FC = () => {
 
   if (!server) {
     return (
-      <div className="md-card" style={{ padding: 48, textAlign: 'center' }}>
-        <div style={{ color: 'var(--md-text-secondary)', marginBottom: 16 }}>未找到该 MCP 服务</div>
+      <div className="ac-card" style={{ padding: 48, textAlign: 'center' }}>
+        <div style={{ color: 'var(--ac-fg-muted)', marginBottom: 16 }}>未找到该 MCP 服务</div>
         <Button onClick={() => navigate('/mcp')}>返回列表</Button>
       </div>
     );
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--md-card-gap)' }}>
+    <div className="ac-page">
       {/* Header */}
-      <div className="md-card" style={{ padding: '20px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+      <div className="ac-card" style={{ padding: '16px var(--ac-card-padding)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
         <Space>
-          <Button
-            type="text"
-            icon={<ArrowLeftOutlined />}
-            onClick={() => navigate('/mcp')}
-          />
-          <ApiOutlined style={{ fontSize: 20, color: 'var(--md-text-primary)' }} />
-          <span style={{ fontSize: 18, fontWeight: 500, color: 'var(--md-text-primary)' }}>{server.name}</span>
-          <Tag color={server.status === 'online' ? 'success' : 'error'}>
+          <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/mcp')} />
+          <ApiOutlined style={{ fontSize: 18, color: 'var(--ac-fg)' }} />
+          <span style={{ fontSize: 16, fontWeight: 600, color: 'var(--ac-fg)' }}>{server.name}</span>
+          <Tag color={server.status === 'online' ? 'success' : 'error'} style={{ borderRadius: 4, fontSize: 12, margin: 0 }}>
             {server.status === 'online' ? '在线' : '离线'}
           </Tag>
         </Space>
-        <Button icon={<ReloadOutlined />} onClick={handleRefreshTools} className="md-button-outlined" style={{ borderRadius: 8 }}>
+        <Button icon={<ReloadOutlined />} onClick={handleRefreshTools}>
           刷新工具
         </Button>
       </div>
 
       {/* Basic info */}
-      <div className="md-card" style={{ overflow: 'hidden' }}>
-        <div style={{ padding: '20px 28px 16px', borderBottom: '1px solid var(--md-border-light)' }}>
-          <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--md-text-primary)' }}>基本信息</span>
+      <div className="ac-card" style={{ overflow: 'hidden' }}>
+        <div className="ac-card-head">
+          <span className="ac-card-title">基本信息</span>
         </div>
-        <div style={{ padding: '20px 28px' }}>
+        <div className="ac-card-body">
           <Descriptions bordered column={{ xs: 1, sm: 2 }} size="small">
             <Descriptions.Item label="服务ID">
-              <Text copyable style={{ fontSize: 12 }}>
+              <Text copyable className="ac-mono" style={{ fontSize: 12 }}>
                 {server.server_id}
               </Text>
             </Descriptions.Item>
             <Descriptions.Item label="状态">
-              <Tag color={server.status === 'online' ? 'success' : 'error'}>
+              <Tag color={server.status === 'online' ? 'success' : 'error'} style={{ borderRadius: 4, fontSize: 12, margin: 0 }}>
                 {server.status === 'online' ? '在线' : '离线'}
               </Tag>
             </Descriptions.Item>
             <Descriptions.Item label="URL" span={{ xs: 1, sm: 2 }}>
-              <Text copyable style={{ fontSize: 12, wordBreak: 'break-all' }}>
+              <Text copyable className="ac-mono" style={{ fontSize: 12, wordBreak: 'break-all' }}>
                 {server.url}
               </Text>
             </Descriptions.Item>
@@ -138,13 +134,11 @@ const MCPDetail: React.FC = () => {
       </div>
 
       {/* Tools */}
-      <div className="md-card" style={{ overflow: 'hidden' }}>
-        <div style={{ padding: '20px 28px 16px', borderBottom: '1px solid var(--md-border-light)' }}>
-          <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--md-text-primary)' }}>
-            工具列表 ({server.tools?.length || 0})
-          </span>
+      <div className="ac-card" style={{ overflow: 'hidden' }}>
+        <div className="ac-card-head">
+          <span className="ac-card-title">工具列表 ({server.tools?.length || 0})</span>
         </div>
-        <div style={{ padding: '20px 28px' }}>
+        <div className="ac-card-body">
           {server.tools && server.tools.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {server.tools.map((tool, idx) => (
@@ -153,8 +147,8 @@ const MCPDetail: React.FC = () => {
                   size="small"
                   title={
                     <Space>
-                      <Tag color="blue">{idx + 1}</Tag>
-                      <Text strong>{tool.name}</Text>
+                      <Tag color="blue" style={{ borderRadius: 4, fontSize: 12, margin: 0 }}>{idx + 1}</Tag>
+                      <Text strong style={{ color: 'var(--ac-fg)' }}>{tool.name}</Text>
                     </Space>
                   }
                 >
@@ -172,8 +166,12 @@ const MCPDetail: React.FC = () => {
               ))}
             </div>
           ) : (
-            <div style={{ textAlign: 'center', padding: 24, color: 'var(--md-text-secondary)' }}>
-              暂无工具，请点击「刷新工具」按钮获取
+            <div className="ac-empty">
+              <div className="ac-empty-icon">
+                <ApiOutlined />
+              </div>
+              <div className="ac-empty-title">暂无工具</div>
+              <div className="ac-empty-desc">点击上方「刷新工具」按钮获取工具列表</div>
             </div>
           )}
         </div>

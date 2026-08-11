@@ -94,15 +94,12 @@ const MCP: React.FC = () => {
     setModalVisible(true);
   };
 
-  // Parse header/env text that may be either JSON or key=value lines
   const parseKeyValueText = (text: string): Record<string, string> => {
     const trimmed = text.trim();
     if (!trimmed) return {};
-    // Try JSON first
     if (trimmed.startsWith('{')) {
       return JSON.parse(trimmed);
     }
-    // Fall back to key=value per line (common in other MCP clients)
     const result: Record<string, string> = {};
     trimmed.split('\n').forEach((line) => {
       const separatorIndex = line.indexOf('=');
@@ -124,15 +121,30 @@ const MCP: React.FC = () => {
         headers: values.headers ? parseKeyValueText(values.headers) : {},
         advanced: values.advanced ? JSON.parse(values.advanced) : {},
       };
+      let savedServer: MCPServer | null = null;
       if (editingServer) {
-        await mcpApi.updateServer(editingServer.server_id!, payload);
+        savedServer = await mcpApi.updateServer(editingServer.server_id!, payload);
         message.success('更新成功');
       } else {
-        await mcpApi.createServer(payload);
+        savedServer = await mcpApi.createServer(payload);
         message.success('创建成功');
       }
       setModalVisible(false);
       loadServers();
+      // 新建后自动刷新工具一次
+      if (!editingServer && savedServer?.server_id) {
+        try {
+          const tools = await mcpApi.refreshTools(savedServer.server_id);
+          message.success(`已自动获取 ${tools.length} 个工具`);
+          setServers((prev) =>
+            prev.map((s) =>
+              s.server_id === savedServer!.server_id ? { ...s, tools } : s,
+            ),
+          );
+        } catch (error: any) {
+          message.warning(`工具自动获取失败：${error.message || '请手动刷新'}`);
+        }
+      }
     } catch (error: any) {
       message.error(error.message || '保存失败');
     }
@@ -169,7 +181,7 @@ const MCP: React.FC = () => {
       ellipsis: { showTitle: false },
       render: (name: string) => (
         <Tooltip placement="topLeft" title={name}>
-          <span>{name}</span>
+          <span style={{ fontWeight: 500, color: 'var(--ac-fg)' }}>{name}</span>
         </Tooltip>
       ),
     },
@@ -181,7 +193,7 @@ const MCP: React.FC = () => {
       ellipsis: { showTitle: false },
       render: (url: string) => (
         <Tooltip placement="topLeft" title={url}>
-          <Text style={{ fontSize: 12 }} type="secondary">
+          <Text className="ac-mono" style={{ fontSize: 12, color: 'var(--ac-fg-muted)' }}>
             {url}
           </Text>
         </Tooltip>
@@ -192,12 +204,14 @@ const MCP: React.FC = () => {
       dataIndex: 'protocol',
       key: 'protocol',
       width: 110,
+      render: (p: string) => <span className="ac-mono" style={{ fontSize: 12, color: 'var(--ac-fg-muted)' }}>{p}</span>,
     },
     {
       title: '传输方式',
       dataIndex: 'transport',
       key: 'transport',
       width: 140,
+      render: (t: string) => <span style={{ color: 'var(--ac-fg-muted)' }}>{t}</span>,
     },
     {
       title: '状态',
@@ -205,7 +219,7 @@ const MCP: React.FC = () => {
       key: 'status',
       width: 80,
       render: (status: string) => (
-        <Tag color={status === 'online' ? 'success' : 'error'}>
+        <Tag color={status === 'online' ? 'success' : 'error'} style={{ borderRadius: 4, fontSize: 12, margin: 0 }}>
           {status === 'online' ? '在线' : '离线'}
         </Tag>
       ),
@@ -215,7 +229,7 @@ const MCP: React.FC = () => {
       key: 'tools',
       width: 70,
       align: 'center' as const,
-      render: (_: any, record: MCPServer) => record.tools?.length || 0,
+      render: (_: any, record: MCPServer) => <span className="ac-mono">{record.tools?.length || 0}</span>,
     },
     {
       title: '操作',
@@ -224,17 +238,17 @@ const MCP: React.FC = () => {
       fixed: 'right' as const,
       render: (_: any, record: MCPServer) => (
         <Space size="small" wrap>
-          <Button type="link" size="small" onClick={() => handleViewDetail(record)}>
+          <Button type="link" size="small" onClick={() => handleViewDetail(record)} style={{ padding: '0 4px', height: 24 }}>
             详情
           </Button>
-          <Button type="link" size="small" icon={<EditOutlined />} onClick={() => openEdit(record)}>
+          <Button type="link" size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} style={{ padding: '0 4px', height: 24 }}>
             编辑
           </Button>
-          <Button type="link" size="small" onClick={() => handleRefreshTools(record)}>
+          <Button type="link" size="small" onClick={() => handleRefreshTools(record)} style={{ padding: '0 4px', height: 24 }}>
             刷新
           </Button>
           <Popconfirm title="确认删除？" onConfirm={() => handleDelete(record)}>
-            <Button type="link" size="small" danger icon={<DeleteOutlined />}>
+            <Button type="link" size="small" danger icon={<DeleteOutlined />} style={{ padding: '0 4px', height: 24 }}>
               删除
             </Button>
           </Popconfirm>
@@ -244,27 +258,15 @@ const MCP: React.FC = () => {
   ];
 
   return (
-    <div>
-      <div className="md-card" style={{ overflow: 'hidden' }}>
-        <div style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--md-border-light)', flexWrap: 'wrap', gap: 12 }}>
-          <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--md-text-primary)' }}>MCP 服务管理</span>
+    <div className="ac-page">
+      <div className="ac-card" style={{ overflow: 'hidden' }}>
+        <div className="ac-card-head">
+          <span className="ac-card-title">MCP 服务管理</span>
           <Space>
-            <Button 
-              icon={<ReloadOutlined />} 
-              onClick={handleRefresh} 
-              loading={loading} 
-              className="md-button-outlined"
-              style={{ borderRadius: 8 }}
-            >
+            <Button icon={<ReloadOutlined />} onClick={handleRefresh} loading={loading}>
               刷新
             </Button>
-            <Button 
-              type="primary" 
-              icon={<PlusOutlined />} 
-              onClick={openCreate} 
-              className="md-button-tonal"
-              style={{ borderRadius: 8, height: 36, padding: '0 20px' }}
-            >
+            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
               新建 MCP 服务
             </Button>
           </Space>
@@ -277,7 +279,7 @@ const MCP: React.FC = () => {
           scroll={{ x: 1020 }}
           pagination={{ pageSize: 10, showTotal: (t) => `共 ${t} 条` }}
           size="middle"
-          style={{ padding: '0 8px' }}
+          style={{ padding: '0 4px' }}
         />
       </div>
 
@@ -298,8 +300,7 @@ const MCP: React.FC = () => {
           </Form.Item>
           <Form.Item name="type" label="传输类型" rules={[{ required: true }]}>
             <Select placeholder="选择传输协议">
-              <Option value="http">HTTP (Streamable HTTP)</Option>
-              <Option value="streamableHttp">可流式传输的 HTTP (streamableHttp)</Option>
+              <Option value="http">Streamable HTTP</Option>
               <Option value="sse">SSE</Option>
             </Select>
           </Form.Item>

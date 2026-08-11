@@ -689,6 +689,8 @@ async def delete_mcp_server(server_id: str):
 @app.post("/v1/mcp-servers/{server_id}/tools")
 async def refresh_mcp_server_tools(server_id: str, http_request: Request):
     """Refresh tools list from an MCP server."""
+    import traceback
+
     tracer = get_tracer()
 
     # Extract trace context for outbound MCP calls
@@ -704,9 +706,13 @@ async def refresh_mcp_server_tools(server_id: str, http_request: Request):
     app_id = http_request.headers.get("X-Agent-Application-Id", "default")
     set_business_context(run_id=agent_run_id, platform=agent_platform, app_id=app_id)
 
+    # Use the actual server protocol for tracing instead of hardcoded value
+    server = mcp_manager.get_server(server_id)
+    server_protocol = server.type if server else "mcp"
+
     with tracer.mcp_tools_list_span(
         service_id=server_id,
-        protocol="streamableHttp",
+        protocol=server_protocol,
         catalog_version="v1",
         parent_context=parent_context,
     ):
@@ -716,7 +722,9 @@ async def refresh_mcp_server_tools(server_id: str, http_request: Request):
         except HTTPException:
             raise
         except Exception as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            logger.exception("Failed to refresh MCP tools for %s", server_id)
+            detail = f"{type(e).__name__}: {e}\n{traceback.format_exc()}"
+            raise HTTPException(status_code=400, detail=detail)
 
 
 @app.post("/v1/chat/completions")
