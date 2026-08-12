@@ -1,0 +1,39 @@
+deepagents/libs/deepagents/deepagents/server.py
+  s_9eef8815a1efc6::t_7896c85c61a3b3 550
+frontend-react/src/api/skills.ts
+  s_9eef8815a1efc6::t_3a4140f9e836ba 71-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.2",
+  "base_commit_sha": "fa895e6ae5357694f2d5785664a4e06e79c6bf83",
+  "prompts": {},
+  "humans": {
+    "h_08d6bd03f07cad": {
+      "author": "zhaozhiyue1987 <128685448+zhaozhiyue1987@users.noreply.github.com>"
+    }
+  },
+  "sessions": {
+    "s_9eef8815a1efc6": {
+      "agent_id": {
+        "tool": "trae",
+        "id": "6a717df17d38df14e077451a",
+        "model": "deepseek-v4-flash"
+      },
+      "human_author": "zhaozhiyue1987 <128685448+zhaozhiyue1987@users.noreply.github.com>",
+      "custom_attributes": {
+        "tool_use_id": "6a7be2d8771131e72bc3b935",
+        "edit_kind": "file_edit",
+        "client_type": "ide",
+        "dedupe_key": "6a717df17d38df14e077451a:6a7be2d8771131e72bc3b935:afterEdit:49c1c130",
+        "external_session_id": "6a717df17d38df14e077451a",
+        "runtime_client": "trae-tob-git-ai",
+        "operation_id": "6a7be2d8771131e72bc3b935",
+        "source_scene": "agent",
+        "tool_type": "builtin",
+        "session_id": "6a717df17d38df14e077451a",
+        "tool_id": "icube:applyChatSnapshotPatch"
+      }
+    }
+  }
+}
