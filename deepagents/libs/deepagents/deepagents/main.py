@@ -4,6 +4,7 @@ import os
 import sys
 import threading
 import time
+import urllib.request
 import webbrowser
 import uvicorn
 
@@ -14,11 +15,26 @@ from deepagents.server import app
 from deepagents.error_handler import init_error_handler
 
 
-def _open_browser_delayed(url: str, delay: float = 2.0):
-    """延迟打开浏览器，等待服务启动完成。"""
+def _open_browser_delayed(url: str, timeout: float = 60.0, check_interval: float = 1.0):
+    """等待服务就绪后再打开浏览器，避免过早打开导致连接失败。
+
+    轮询健康检查直到服务可访问，或超过 timeout 秒后放弃。
+    """
     def _open():
-        time.sleep(delay)
-        webbrowser.open(url)
+        health = url.rstrip("/") + "/health"
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            try:
+                with urllib.request.urlopen(health, timeout=2) as resp:
+                    if resp.status == 200:
+                        break
+            except Exception:
+                pass
+            time.sleep(check_interval)
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
     threading.Thread(target=_open, daemon=True).start()
 
 
@@ -46,7 +62,7 @@ def main():
     print(f"Starting DeepAgent server on {host}:{port}")
     if is_frozen:
         print(f"Running as executable, data dir: {os.path.join(os.path.dirname(sys.executable), 'data')}")
-        print(f"Browser will open at http://localhost:{port} in 2 seconds...")
+        print(f"Browser will open at {browser_url} once the server is ready...")
 
     uvicorn.run(
         "deepagents.server:app",
