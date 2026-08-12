@@ -547,7 +547,7 @@ async def upload_skill(request: Request):
         # Read uploaded zip into temp file
         content = await file.read()
         skill_id = f"skill_{uuid.uuid4().hex[:8]}"
-        extract_dir = os.path.join("data", "skills", skill_id)
+        extract_dir = os.path.join(DATA_DIR, "skills", skill_id)
         os.makedirs(extract_dir, exist_ok=True)
 
         with tempfile.NamedTemporaryFile(delete=False, suffix=".zip") as tmp:
