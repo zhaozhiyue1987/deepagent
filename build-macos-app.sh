@@ -64,8 +64,22 @@ if [ -f "$PROJECT_ROOT/frontend-react/src/assets/logo.png" ]; then
   cp "$PROJECT_ROOT/frontend-react/src/assets/logo.png" "$APP_DIR/Contents/Resources/AppIcon.png"
 fi
 
+# ============ 代码签名 ============
+# 默认使用 ad-hoc 签名（免费，无需开发者账号）
+# 如需 Developer ID 签名，可设置环境变量：
+#   CODE_SIGN_IDENTITY="Developer ID Application: 你的名字 (TEAMID)" ./build-macos-app.sh
+if command -v codesign >/dev/null 2>&1; then
+  IDENTITY="${CODE_SIGN_IDENTITY:--}"
+  echo "签名身份: $IDENTITY"
+  codesign --force --sign "$IDENTITY" "$APP_DIR"
+  codesign --verify --verbose=2 "$APP_DIR"
+  echo "✅ 签名验证通过"
+else
+  echo "⚠️ 未找到 codesign，跳过签名"
+fi
+
 echo "✅ .app 包创建完成: $APP_DIR"
 echo ""
 echo "双击运行: open \"$APP_DIR\""
 echo ""
-echo "注意：首次运行可能被 macOS 拦截，请在 系统设置 > 隐私与安全 中允许打开。"
+echo "注意：ad-hoc 签名仅在签名机器上受信任，分发给其他 Mac 时需右键 → 打开。"
