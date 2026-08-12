@@ -58,6 +58,17 @@ def _resolve_data_dir() -> str:
 
 DATA_DIR = _resolve_data_dir()
 
+# exe 模式下首次启动时，将内嵌的初始数据文件复制到外部 data 目录
+if getattr(sys, 'frozen', False):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    _bundled_data = os.path.join(sys._MEIPASS, 'data')
+    if os.path.isdir(_bundled_data):
+        import shutil
+        for _fname in os.listdir(_bundled_data):
+            _dst = os.path.join(DATA_DIR, _fname)
+            if not os.path.exists(_dst):
+                shutil.copy2(os.path.join(_bundled_data, _fname), _dst)
+
 # 前端静态文件目录（PyInstaller 打包后内嵌在 _MEIPASS）
 def _resolve_static_dir() -> str:
     if getattr(sys, 'frozen', False):

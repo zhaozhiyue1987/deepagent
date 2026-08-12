@@ -23,23 +23,27 @@ BACKEND_SRC = os.path.join(PROJECT_ROOT, 'deepagents', 'libs', 'deepagents')
 # 前端构建产物
 FRONTEND_DIST = os.path.join(PROJECT_ROOT, 'frontend-react', 'dist')
 
-# 初始数据
-INITIAL_DATA = os.path.join(PROJECT_ROOT, 'deepagents', 'data')
+# 初始数据文件（空模板，打包时内嵌到 exe）
+INITIAL_DATA = os.path.join(PROJECT_ROOT, 'deepagents', 'initial_data')
+
+# 收集实际存在的数据文件，避免 PyInstaller 因文件缺失而失败
+_data_files = []
+for _name in ('apps.json', 'mcp_servers.json'):
+    _p = os.path.join(INITIAL_DATA, _name)
+    if os.path.isfile(_p):
+        _data_files.append((_p, 'data'))
+
+# 构建数据文件列表（前端 + 初始数据）
+_datas = []
+if os.path.isdir(FRONTEND_DIST):
+    _datas.append((FRONTEND_DIST, 'frontend'))
+_datas.extend(_data_files)
 
 a = Analysis(
     [os.path.join(BACKEND_SRC, 'deepagents', 'main.py')],
     pathex=[BACKEND_SRC],
     binaries=[],
-    datas=[
-        # 前端静态文件打包到 _MEIPASS/frontend/
-        (FRONTEND_DIST, 'frontend'),
-        # 初始数据文件
-        (os.path.join(INITIAL_DATA, 'apps.json'), 'data'),
-        (os.path.join(INITIAL_DATA, 'mcp_servers.json'), 'data'),
-    ] if os.path.isdir(FRONTEND_DIST) else [
-        (os.path.join(INITIAL_DATA, 'apps.json'), 'data'),
-        (os.path.join(INITIAL_DATA, 'mcp_servers.json'), 'data'),
-    ],
+    datas=_datas,
     hiddenimports=[
         'uvicorn.logging',
         'uvicorn.loops',
