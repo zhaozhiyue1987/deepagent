@@ -1,0 +1,39 @@
+deepagents/libs/deepagents/deepagents/server.py
+  s_9eef8815a1efc6::t_607b39d8c2b75e 1202-1216
+deepagent.spec
+  s_9eef8815a1efc6::t_60f88a644285df 59-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.2",
+  "base_commit_sha": "f6b629d2d2f8a4db0343bbb8c81230b4531fd24f",
+  "prompts": {},
+  "humans": {
+    "h_08d6bd03f07cad": {
+      "author": "zhaozhiyue1987 <128685448+zhaozhiyue1987@users.noreply.github.com>"
+    }
+  },
+  "sessions": {
+    "s_9eef8815a1efc6": {
+      "agent_id": {
+        "tool": "trae",
+        "id": "6a717df17d38df14e077451a",
+        "model": "glm-5.2"
+      },
+      "human_author": "zhaozhiyue1987 <128685448+zhaozhiyue1987@users.noreply.github.com>",
+      "custom_attributes": {
+        "external_session_id": "6a717df17d38df14e077451a",
+        "dedupe_key": "6a717df17d38df14e077451a:6a7bcb5a771131e72bc3b694:afterEdit:49c1c130",
+        "tool_id": "icube:applyChatSnapshotPatch",
+        "tool_use_id": "6a7bcb5a771131e72bc3b694",
+        "tool_type": "builtin",
+        "edit_kind": "file_edit",
+        "source_scene": "agent",
+        "operation_id": "6a7bcb5a771131e72bc3b694",
+        "session_id": "6a717df17d38df14e077451a",
+        "runtime_client": "trae-tob-git-ai",
+        "client_type": "ide"
+      }
+    }
+  }
+}
