@@ -1,0 +1,37 @@
+build-macos-app.sh
+  s_9eef8815a1efc6::t_f8b7552ec4da5f 67-80,85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.2",
+  "base_commit_sha": "09cf78784dd187ab7cf09f57938d748b04245d2e",
+  "prompts": {},
+  "humans": {
+    "h_08d6bd03f07cad": {
+      "author": "zhaozhiyue1987 <128685448+zhaozhiyue1987@users.noreply.github.com>"
+    }
+  },
+  "sessions": {
+    "s_9eef8815a1efc6": {
+      "agent_id": {
+        "tool": "trae",
+        "id": "6a717df17d38df14e077451a",
+        "model": "deepseek-v4-flash"
+      },
+      "human_author": "zhaozhiyue1987 <128685448+zhaozhiyue1987@users.noreply.github.com>",
+      "custom_attributes": {
+        "tool_use_id": "6a7bdce4771131e72bc3b89f",
+        "client_type": "ide",
+        "tool_id": "icube:applyChatSnapshotPatch",
+        "runtime_client": "trae-tob-git-ai",
+        "session_id": "6a717df17d38df14e077451a",
+        "external_session_id": "6a717df17d38df14e077451a",
+        "operation_id": "6a7bdce4771131e72bc3b89f",
+        "edit_kind": "file_edit",
+        "tool_type": "builtin",
+        "dedupe_key": "6a717df17d38df14e077451a:6a7bdce4771131e72bc3b89f:afterEdit:1006112b",
+        "source_scene": "agent"
+      }
+    }
+  }
+}
