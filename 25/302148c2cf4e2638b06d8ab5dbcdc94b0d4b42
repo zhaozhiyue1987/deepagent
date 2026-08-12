@@ -1,0 +1,50 @@
+deepagents/libs/deepagents/deepagents/config_manager.py
+  s_9eef8815a1efc6::t_6cba5488185c4e 18,22,40,49,57
+  s_9eef8815a1efc6::t_8d37c5c155c378 91-101,105-106,110,115
+deepagents/libs/deepagents/deepagents/main.py
+  s_9eef8815a1efc6::t_6c3172726978e8 5-7,17-24,38-44,47-49
+deepagent.spec
+  s_9eef8815a1efc6::t_21655854c5cb35 1-116
+deepagents/libs/deepagents/deepagents/server.py
+  s_9eef8815a1efc6::t_a3aa1d12778d5e 11
+  s_9eef8815a1efc6::t_0b9a8203c3bc09 44-68
+  s_9eef8815a1efc6::t_9681fa63c7b747 212-236
+.github/workflows/build-exe.yml
+  s_9eef8815a1efc6::t_9eff3828d6653e 1-79
+DEPLOY.md
+  s_9eef8815a1efc6::t_e06f68a55ccad8 1-309
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.2",
+  "base_commit_sha": "25302148c2cf4e2638b06d8ab5dbcdc94b0d4b42",
+  "prompts": {},
+  "humans": {
+    "h_08d6bd03f07cad": {
+      "author": "zhaozhiyue1987 <128685448+zhaozhiyue1987@users.noreply.github.com>"
+    }
+  },
+  "sessions": {
+    "s_9eef8815a1efc6": {
+      "agent_id": {
+        "tool": "trae",
+        "id": "6a717df17d38df14e077451a",
+        "model": "glm-5.2"
+      },
+      "human_author": "zhaozhiyue1987 <128685448+zhaozhiyue1987@users.noreply.github.com>",
+      "custom_attributes": {
+        "tool_id": "icube:applyChatSnapshotPatch",
+        "session_id": "6a717df17d38df14e077451a",
+        "edit_kind": "file_edit",
+        "operation_id": "6a7af1ad771131e72bc3b5a9",
+        "tool_use_id": "6a7af1ad771131e72bc3b5a9",
+        "runtime_client": "trae-tob-git-ai",
+        "source_scene": "agent",
+        "dedupe_key": "6a717df17d38df14e077451a:6a7af1ad771131e72bc3b5a9:afterEdit:d9bbb582",
+        "client_type": "ide",
+        "external_session_id": "6a717df17d38df14e077451a",
+        "tool_type": "builtin"
+      }
+    }
+  }
+}
