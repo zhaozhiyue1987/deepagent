@@ -15,11 +15,11 @@ class OTelConfig(BaseModel):
     """OpenTelemetry 配置。"""
 
     otlp_grpc_endpoint: str = Field(
-        default="127.0.0.1:4317",
+        default="",
         description="OTLP gRPC 导出端点",
     )
     otlp_http_endpoint: str = Field(
-        default="http://127.0.0.1:4318/v1/traces",
+        default="",
         description="OTLP/HTTP 导出端点",
     )
     service_name: str = Field(
@@ -37,7 +37,7 @@ class OTelConfig(BaseModel):
         description="导出协议：grpc 或 http",
     )
     enabled: bool = Field(
-        default=True,
+        default=False,
         description="是否启用 OTel 链路追踪",
     )
 
@@ -46,7 +46,7 @@ class ModelConfig(BaseModel):
     """模型接入配置。"""
 
     base_url: str = Field(
-        default="http://127.0.0.1:8080/max01/v1",
+        default="",
         description="模型网关 Base URL（自动补充 /v1 后缀）",
     )
     api_key: str = Field(
@@ -54,7 +54,7 @@ class ModelConfig(BaseModel):
         description="模型 API Key",
     )
     default_model: str = Field(
-        default="max01",
+        default="",
         description="默认模型名称",
     )
 
@@ -88,28 +88,31 @@ class ConfigManager:
             self._apply_env_defaults()
 
     def _apply_env_defaults(self) -> None:
-        """从环境变量读取默认值（向后兼容）。"""
-        raw_url = os.getenv(
-            "MODEL_BASE_URL", "http://127.0.0.1:8080/max01/v1"
-        ).rstrip("/")
-        base_url = raw_url if raw_url.endswith("/v1") else f"{raw_url}/v1"
+        """从环境变量读取默认值（向后兼容）。
+
+        所有配置默认为空，用户需在系统设置中手动填写。
+        环境变量仅作为可选覆盖。
+        """
+        base_url_env = os.getenv("MODEL_BASE_URL", "").rstrip("/")
+        base_url = f"{base_url_env}/v1" if base_url_env and not base_url_env.endswith("/v1") else base_url_env
+
+        otel_endpoint_grpc = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT_GRPC", "")
+        otel_endpoint_http = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT_HTTP", "")
+        otel_enabled = os.getenv("OTEL_ENABLED", "").lower()
 
         self._config = SystemConfig(
             otel=OTelConfig(
-                otlp_grpc_endpoint=os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT_GRPC", "127.0.0.1:4317"),
-                otlp_http_endpoint=os.getenv(
-                    "OTEL_EXPORTER_OTLP_ENDPOINT_HTTP",
-                    "http://127.0.0.1:4318/v1/traces",
-                ),
+                otlp_grpc_endpoint=otel_endpoint_grpc,
+                otlp_http_endpoint=otel_endpoint_http,
                 service_name=os.getenv("OTEL_SERVICE_NAME", "deepagent"),
                 sampling_rate=float(os.getenv("OTEL_TRACES_SAMPLER_ARG", "1.0")),
                 export_protocol=os.getenv("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc"),
-                enabled=os.getenv("OTEL_ENABLED", "true").lower() == "true",
+                enabled=otel_enabled == "true" if otel_enabled else False,
             ),
             model=ModelConfig(
                 base_url=base_url,
                 api_key=os.getenv("MODEL_API_KEY", ""),
-                default_model=os.getenv("MODEL_NAME", "max01"),
+                default_model=os.getenv("MODEL_NAME", ""),
             ),
         )
 

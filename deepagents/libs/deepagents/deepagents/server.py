@@ -8,6 +8,7 @@ import asyncio
 import json
 import logging
 import os
+import sys
 import uuid
 from contextlib import asynccontextmanager
 from typing import Any, Optional
@@ -40,10 +41,31 @@ from deepagents.otel_config import TraceInjectingAsyncClient, TraceInjectingSync
 logger = logging.getLogger(__name__)
 
 
-# 项目数据目录（基于 __file__ 计算，可通过 DEEPAGENT_DATA_DIR 环境变量覆盖）
-# 避免依赖 cwd，确保无论从哪个目录启动后端都加载同一套数据
-_BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-DATA_DIR = os.environ.get("DEEPAGENT_DATA_DIR", os.path.join(_BASE_DIR, "data"))
+# 项目数据目录
+# 优先级：DEEPAGENT_DATA_DIR 环境变量 > exe 同目录/data > 源码目录/data
+# 确保无论打包成 exe 还是源码运行，数据都存在合理位置
+def _resolve_data_dir() -> str:
+    env_dir = os.environ.get("DEEPAGENT_DATA_DIR")
+    if env_dir:
+        return env_dir
+    # PyInstaller 打包后 sys.frozen 存在，exe 在 sys.executable
+    if getattr(sys, 'frozen', False):
+        exe_dir = os.path.dirname(sys.executable)
+        return os.path.join(exe_dir, 'data')
+    # 源码运行：基于 __file__ 计算
+    base = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    return os.path.join(base, 'data')
+
+DATA_DIR = _resolve_data_dir()
+
+# 前端静态文件目录（PyInstaller 打包后内嵌在 _MEIPASS）
+def _resolve_static_dir() -> str:
+    if getattr(sys, 'frozen', False):
+        return os.path.join(sys._MEIPASS, 'frontend')
+    # 源码运行：frontend-react/dist
+    base = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
+    dist = os.path.join(base, 'frontend-react', 'dist')
+    return dist if os.path.isdir(dist) else ""
 
 # 共享的不走系统代理的 httpx 客户端，用于访问本地模型网关
 # 使用 send() 重写而非 event_hooks，确保在 LangGraph 深层 async 调用链中
@@ -185,6 +207,31 @@ app.add_middleware(
 async def health_check():
     """Health check endpoint."""
     return {"status": "healthy", "service": "deepagent"}
+
+
+# ============================================
+# 前端静态文件托管（exe 模式下由后端直接 serve）
+# ============================================
+_STATIC_DIR = _resolve_static_dir()
+if _STATIC_DIR and os.path.isdir(_STATIC_DIR):
+    from fastapi.staticfiles import StaticFiles
+    from fastapi.responses import FileResponse
+
+    # 挂载静态资源（JS/CSS/图片等）
+    assets_dir = os.path.join(_STATIC_DIR, "assets")
+    if os.path.isdir(assets_dir):
+        app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+
+    # SPA 路由回退：所有非 API 请求返回 index.html
+    @app.get("/{full_path:path}")
+    async def serve_spa(full_path: str):
+        # 不拦截 /v1、/health、/mcp 等 API 路径
+        if full_path.startswith(("v1/", "health", "mcp")) or full_path == "":
+            pass
+        file_path = os.path.join(_STATIC_DIR, full_path)
+        if full_path and os.path.isfile(file_path):
+            return FileResponse(file_path)
+        return FileResponse(os.path.join(_STATIC_DIR, "index.html"))
 
 
 # ============================================
