@@ -12,6 +12,8 @@ import {
   MenuUnfoldOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useLocation } from 'react-router-dom';
+import logoPng from '../assets/logo.png';
+import avatarJpg from '../assets/avatar.jpg';
 
 const { Sider, Header, Content } = AntLayout;
 
@@ -48,7 +50,8 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         collapsedWidth={64}
         theme="light"
         style={{
-          background: 'var(--ac-surface)',
+          background: 'var(--ac-card-glass)',
+          backdropFilter: 'blur(6px)',
           borderRight: '1px solid var(--ac-border)',
           position: 'fixed',
           left: 0,
@@ -75,24 +78,20 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         >
           <div
             style={{
-              width: 30,
-              height: 30,
-              borderRadius: 8,
-              background: 'linear-gradient(135deg, #2BBE92, #15765A)',
+              width: 42,
+              height: 42,
+              borderRadius: 12,
               display: 'grid',
               placeItems: 'center',
               flexShrink: 0,
-              boxShadow: '0 4px 12px rgba(21, 118, 90, 0.22)',
+              overflow: 'hidden',
             }}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round">
-              <circle cx="12" cy="12" r="3.4" fill="#fff" stroke="none" />
-              <path d="M12 3v5M12 16v5M3 12h5M16 12h5" />
-            </svg>
+            <img src={logoPng} alt="logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
           </div>
           {!collapsed && (
             <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-              <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ac-fg)', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
+              <span style={{ fontFamily: 'var(--ac-display)', fontSize: 14, fontWeight: 700, color: 'var(--ac-fg)', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
                 Agent Console
               </span>
               <span style={{ fontSize: 10, color: 'var(--ac-fg-faint)', letterSpacing: '0.1em', textTransform: 'uppercase', marginTop: 1 }}>
@@ -127,7 +126,8 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           style={{
             height: 56,
             lineHeight: '56px',
-            background: 'var(--ac-surface)',
+            background: 'var(--ac-card-glass)',
+            backdropFilter: 'blur(6px)',
             padding: '0 24px',
             borderBottom: '1px solid var(--ac-border)',
             display: 'flex',
@@ -151,8 +151,8 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                   display: 'grid',
                   placeItems: 'center',
                   color: 'var(--ac-fg-muted)',
-                  borderRadius: 6,
-                  transition: 'all 150ms cubic-bezier(0.4, 0, 0.2, 1)',
+                  borderRadius: 10,
+                  transition: 'all 200ms cubic-bezier(0.4, 0, 0.2, 1)',
                 }}
                 onMouseEnter={e => {
                   e.currentTarget.style.background = 'var(--ac-muted-bg)';
@@ -166,7 +166,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                 {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
               </button>
             </Tooltip>
-            <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ac-fg)' }}>
+            <span style={{ fontFamily: 'var(--ac-display)', fontSize: 15, fontWeight: 700, color: 'var(--ac-fg)', letterSpacing: '-0.01em' }}>
               {currentLabel}
             </span>
           </div>
@@ -175,27 +175,14 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
               style={{
                 width: 32,
                 height: 32,
-                borderRadius: 8,
-                background: 'var(--ac-accent-bg)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 13,
-                fontWeight: 600,
-                color: 'var(--ac-accent-text)',
+                borderRadius: 10,
+                overflow: 'hidden',
                 cursor: 'pointer',
-                transition: 'all 150ms cubic-bezier(0.4, 0, 0.2, 1)',
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.background = 'var(--ac-accent)';
-                e.currentTarget.style.color = '#fff';
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.background = 'var(--ac-accent-bg)';
-                e.currentTarget.style.color = 'var(--ac-accent-text)';
+                flexShrink: 0,
+                border: '1px solid var(--ac-border)',
               }}
             >
-              A
+              <img src={avatarJpg} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             </div>
           </div>
         </Header>

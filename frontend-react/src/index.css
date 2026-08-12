@@ -1,68 +1,77 @@
 /* ============================================================
-   Agent Console Design System v1.2
-   科技 / 工具型 · 冷灰底 · 发丝边框 · 单一信号绿强调
+   AI 网关门户 · 企业级设计系统样式（可复用版）
+   ============================================================
+   ▎风格定位
+   浅色企业级玻璃拟态（Clean Light Blue Glassmorphism）
+   -- 冷白阅读区 · 浅蓝主色 · 柔和圆角 · 微妙阴影 · 透明渐变卡片
    ============================================================ */
 
-/* --- Primitive Tokens --- */
+/* --- Design Tokens --- */
 :root {
-  /* 背景 */
-  --ac-bg: #F5F6F8;
-  --ac-surface: #FFFFFF;
-  --ac-muted-bg: #F2F3F5;
+  /* -- 配色（浅色）-- */
+  --ac-bg: #FAFBFF;            /* 页面背景 · 极冷白 */
+  --ac-surface: #FFFFFF;        /* 实底卡片 */
+  --ac-card-glass: rgba(255, 255, 255, 0.72);  /* 卡片玻璃拟态底色 */
+  --ac-muted-bg: #F4F7FC;       /* 次级底 */
+  --ac-secondary: #F4F7FC;
 
-  /* 文字 */
-  --ac-fg: #1A1D24;
-  --ac-fg-body: #3F434B;
-  --ac-fg-muted: #5A5E67;
-  --ac-fg-faint: #8C9098;
+  /* -- 文字 -- */
+  --ac-fg: #0F172A;            /* 主文字 · 深蓝黑 */
+  --ac-fg-body: #334155;       /* 正文文字 */
+  --ac-fg-muted: #64748B;      /* 次级文字 · 辅助灰 */
+  --ac-fg-faint: #94A3B8;      /* 更淡的文字 */
 
-  /* 边框 */
-  --ac-border: #E4E6EA;
-  --ac-border-strong: #C8CBD0;
-  --ac-border-input: #D6D9DE;
+  /* -- 边框 -- */
+  --ac-border: #E6EBF5;        /* 边框 / 分割线 · 柔和 */
+  --ac-border-strong: #CBD5E1;
+  --ac-border-input: #CBD5E1;
 
-  /* 强调色 - 信号绿 */
-  --ac-accent: #22A67E;
-  --ac-accent-hover: #1B8D6A;
-  --ac-accent-active: #15765A;
-  --ac-accent-bg: #E6F7F0;
-  --ac-accent-text: #15765A;
-  --ac-accent-strong: #15765A;
-  --ac-accent-strong-hover: #126146;
-  --ac-accent-strong-active: #0F5C46;
+  /* -- 强调色 - 品牌蓝 -- */
+  --ac-accent: #3B82F6;         /* 品牌主色 · 明亮浅蓝 */
+  --ac-accent-hover: #2563EB;
+  --ac-accent-active: #1D4ED8;
+  --ac-accent-deep: #1D4ED8;   /* 品牌深色（hover / 渐变） */
+  --ac-accent-bg: #E3F0FF;     /* 品牌浅底（标签 / 强调） */
+  --ac-accent-text: #1D4ED8;
+  --ac-accent-strong: #2563EB;
+  --ac-accent-strong-hover: #1D4ED8;
+  --ac-accent-strong-active: #1E40AF;
 
-  /* 状态色 */
-  --ac-success: #34A853;
-  --ac-success-bg: #E8F5EC;
-  --ac-success-text: #1F7A3D;
-  --ac-warning: #D9852B;
-  --ac-warning-bg: #FBF0E2;
-  --ac-warning-text: #995818;
-  --ac-danger: #D9483F;
-  --ac-danger-bg: #FBE9E8;
-  --ac-danger-text: #B93A32;
-  --ac-danger-border: #F0C4C1;
-  --ac-info: #3B7DF7;
-  --ac-info-bg: #EAF1FE;
-  --ac-info-text: #2F63D0;
+  /* -- 状态色 -- */
+  --ac-success: #22C55E;
+  --ac-success-bg: #E8FBEF;
+  --ac-success-text: #15803D;
+  --ac-warning: #F59E0B;
+  --ac-warning-bg: #FEF3C7;
+  --ac-warning-text: #92400E;
+  --ac-danger: #EF4444;
+  --ac-danger-bg: #FEE2E2;
+  --ac-danger-text: #B91C1C;
+  --ac-danger-border: #FECACA;
+  --ac-info: #3B82F6;
+  --ac-info-bg: #E3F0FF;
+  --ac-info-text: #1D4ED8;
 
-  /* 字体 */
-  --ac-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
-    "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  --ac-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono",
-    "IBM Plex Mono", Menlo, monospace;
+  /* -- 字体 -- */
+  --ac-sans: "Noto Sans SC", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ac-display: "Space Grotesk", "Noto Sans SC", system-ui, sans-serif;
+  --ac-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
 
-  /* 阴影 */
-  --ac-shadow-pop: 0 10px 30px rgba(26, 29, 36, 0.10);
-  --ac-ring: 0 0 0 3px rgba(34, 166, 126, 0.28);
+  /* -- 圆角 -- */
+  --ac-radius-sm: 10px;
+  --ac-radius-card: 16px;       /* 卡片 */
+  --ac-radius-lg: 20px;         /* 大卡片 */
+  --ac-radius-btn: 9999px;      /* 按钮 / 标签 胶囊 */
+  --ac-radius-tag: 9999px;
 
-  /* 圆角 */
-  --ac-radius-card: 10px;
-  --ac-radius-btn: 6px;
-  --ac-radius-tag: 4px;
-  --ac-radius-sm: 6px;
+  /* -- 阴影（柔和蓝调）-- */
+  --ac-shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(59, 130, 246, 0.06);
+  --ac-shadow-soft-lg: 0 2px 8px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(59, 130, 246, 0.10);
+  --ac-shadow-pop: 0 10px 30px rgba(59, 130, 246, 0.12);
+  --ac-shadow-btn: 0 14px 36px -14px rgba(37, 99, 235, 0.45);
+  --ac-ring: 0 0 0 3px rgba(59, 130, 246, 0.18);
 
-  /* 间距 */
+  /* -- 间距 -- */
   --ac-space-1: 4px;
   --ac-space-2: 8px;
   --ac-space-3: 12px;
@@ -71,16 +80,16 @@
   --ac-space-6: 24px;
   --ac-space-8: 32px;
 
-  /* 布局 */
+  /* -- 布局 -- */
   --ac-sidebar-width: 248px;
   --ac-sidebar-collapsed-width: 64px;
   --ac-header-height: 56px;
   --ac-page-padding: 28px;
-  --ac-card-gap: 16px;
-  --ac-card-padding: 22px;
+  --ac-card-gap: 20px;
+  --ac-card-padding: 24px;
 
-  /* 动效 */
-  --ac-duration: 150ms;
+  /* -- 动效 -- */
+  --ac-duration: 200ms;
   --ac-ease: cubic-bezier(0.4, 0, 0.2, 1);
 
   color-scheme: light;
@@ -105,41 +114,38 @@ html {
 body {
   font-family: var(--ac-sans);
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.6;
   color: var(--ac-fg-body);
   background: var(--ac-bg);
 }
 
 /* --- Scrollbar --- */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #D6D9DE;
-  border-radius: 999px;
-  border: 2px solid transparent;
-  background-clip: content-box;
+  background: rgba(148, 163, 184, 0.4);
+  border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #C8CBD0;
-  background-clip: content-box;
+  background: rgba(100, 130, 200, 0.55);
 }
 
 /* --- Selection --- */
 ::selection {
-  background: var(--ac-accent-bg);
-  color: var(--ac-accent-strong);
+  background: rgba(59, 130, 246, 0.15);
+  color: var(--ac-accent-deep);
 }
 
 /* --- Focus --- */
 :where(a, button, input, select, [tabindex]):focus-visible {
   outline: 2px solid var(--ac-accent);
   outline-offset: 2px;
-  border-radius: var(--ac-radius-btn);
+  border-radius: var(--ac-radius-sm);
 }
 
 /* --- Reduced Motion --- */
@@ -155,14 +161,12 @@ body {
    Layout Primitives
    ============================================================ */
 
-/* 页面容器 */
 .ac-page {
   display: flex;
   flex-direction: column;
   gap: var(--ac-card-gap);
 }
 
-/* 页头 - 页面标题区 */
 .ac-page-head {
   display: flex;
   align-items: center;
@@ -172,8 +176,9 @@ body {
   padding-bottom: var(--ac-space-2);
 }
 .ac-page-title {
-  font-size: 18px;
-  font-weight: 600;
+  font-family: var(--ac-display);
+  font-size: 20px;
+  font-weight: 700;
   color: var(--ac-fg);
   letter-spacing: -0.02em;
   line-height: 1.3;
@@ -181,7 +186,7 @@ body {
 .ac-page-subtitle {
   font-size: 13px;
   color: var(--ac-fg-muted);
-  margin-top: 2px;
+  margin-top: 4px;
 }
 .ac-page-actions {
   display: flex;
@@ -189,19 +194,23 @@ body {
   gap: var(--ac-space-2);
 }
 
-/* 卡片 */
+/* --- 玻璃拟态卡片 --- */
 .ac-card {
-  background: var(--ac-surface);
-  border: 1px solid var(--ac-border);
+  position: relative;
+  border: 1px solid rgba(226, 232, 240, 0.8);
   border-radius: var(--ac-radius-card);
-  transition: border-color var(--ac-duration) var(--ac-ease),
-              transform var(--ac-duration) var(--ac-ease);
+  background: var(--ac-card-glass);
+  backdrop-filter: blur(6px);
+  box-shadow: var(--ac-shadow-soft);
+  transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease, background .25s ease;
+  overflow: hidden;
 }
 .ac-card:hover {
-  border-color: var(--ac-border-strong);
+  border-color: rgba(59, 130, 246, 0.25);
+  box-shadow: var(--ac-shadow-soft-lg);
 }
+.ac-card--solid { background: var(--ac-surface); }
 
-/* 卡片头部 */
 .ac-card-head {
   display: flex;
   align-items: center;
@@ -212,8 +221,9 @@ body {
   flex-wrap: wrap;
 }
 .ac-card-title {
-  font-size: 14px;
-  font-weight: 600;
+  font-family: var(--ac-display);
+  font-size: 15px;
+  font-weight: 700;
   color: var(--ac-fg);
   letter-spacing: -0.01em;
 }
@@ -226,56 +236,66 @@ body {
   padding: var(--ac-card-padding);
 }
 
-/* 交互卡片 - 可点击 */
 .ac-card-interactive {
   cursor: pointer;
 }
 .ac-card-interactive:hover {
-  border-color: var(--ac-border-strong);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  border-color: rgba(59, 130, 246, 0.25);
 }
 
 /* 淡入动画 */
 .ac-fade-in {
-  animation: acFadeIn 200ms var(--ac-ease);
+  animation: acFadeIn 250ms var(--ac-ease);
 }
 @keyframes acFadeIn {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 /* ============================================================
-   Buttons (用于非 Ant Design 按钮或覆盖样式)
+   Stat Card
    ============================================================ */
-.ac-btn {
-  height: 36px;
-  padding: 0 16px;
-  border-radius: var(--ac-radius-btn);
-  border: 1px solid var(--ac-border-strong);
-  background: var(--ac-surface);
-  color: var(--ac-fg-body);
-  font: 500 14px var(--ac-sans);
-  cursor: pointer;
+.ac-stat {
+  position: relative;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: var(--ac-radius-card);
+  background: var(--ac-card-glass);
+  backdrop-filter: blur(6px);
+  box-shadow: var(--ac-shadow-soft);
+  padding: 24px;
+  transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+.ac-stat:hover {
+  transform: translateY(-2px);
+  border-color: rgba(59, 130, 246, 0.25);
+  box-shadow: var(--ac-shadow-soft-lg);
+}
+.ac-stat-label {
+  font-size: 13px;
+  color: var(--ac-fg-muted);
+  margin-bottom: 8px;
+  letter-spacing: 0.01em;
+}
+.ac-stat-value {
+  font-family: var(--ac-display);
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--ac-accent);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.ac-stat-icon {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  text-decoration: none;
-  white-space: nowrap;
-  appearance: none;
-  transition: background-color var(--ac-duration) var(--ac-ease),
-              border-color var(--ac-duration) var(--ac-ease),
-              color var(--ac-duration) var(--ac-ease),
-              transform 60ms var(--ac-ease),
-              box-shadow var(--ac-duration) var(--ac-ease);
-}
-.ac-btn:hover {
-  border-color: var(--ac-accent);
-  color: var(--ac-accent-text);
-  box-shadow: 0 0 0 3px var(--ac-accent-bg);
-}
-.ac-btn:active {
-  transform: translateY(1px);
-  box-shadow: none;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(59, 130, 246, 0.05));
+  color: var(--ac-accent);
+  font-size: 20px;
+  flex-shrink: 0;
 }
 
 /* ============================================================
@@ -285,17 +305,18 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 22px;
-  padding: 0 8px;
+  height: 24px;
+  padding: 0 10px;
   border-radius: var(--ac-radius-tag);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
+  border: 1px solid transparent;
 }
-.ac-tag-success { background: var(--ac-success-bg); color: var(--ac-success-text); }
-.ac-tag-info    { background: var(--ac-info-bg);    color: var(--ac-info-text); }
-.ac-tag-warning { background: var(--ac-warning-bg); color: var(--ac-warning-text); }
-.ac-tag-danger  { background: var(--ac-danger-bg);  color: var(--ac-danger-text); }
+.ac-tag-success { background: var(--ac-success-bg); color: var(--ac-success-text); border-color: rgba(34, 197, 94, 0.15); }
+.ac-tag-info    { background: var(--ac-info-bg);    color: var(--ac-info-text); border-color: rgba(59, 130, 246, 0.15); }
+.ac-tag-warning { background: var(--ac-warning-bg); color: var(--ac-warning-text); border-color: rgba(245, 158, 11, 0.15); }
+.ac-tag-danger  { background: var(--ac-danger-bg);  color: var(--ac-danger-text); border-color: rgba(239, 68, 68, 0.15); }
 .ac-tag-neutral { background: var(--ac-muted-bg);   color: var(--ac-fg-muted); }
 .ac-tag-dot {
   width: 6px;
@@ -305,59 +326,22 @@ body {
 }
 
 /* ============================================================
-   Stat Card
-   ============================================================ */
-.ac-stat {
-  background: var(--ac-surface);
-  border: 1px solid var(--ac-border);
-  border-radius: var(--ac-radius-card);
-  padding: 20px;
-  transition: border-color var(--ac-duration) var(--ac-ease),
-              transform var(--ac-duration) var(--ac-ease);
-}
-.ac-stat:hover {
-  border-color: var(--ac-border-strong);
-  transform: translateY(-1px);
-}
-.ac-stat-label {
-  font-size: 13px;
-  color: var(--ac-fg-muted);
-  margin-bottom: 6px;
-  letter-spacing: 0.01em;
-}
-.ac-stat-value {
-  font-size: 28px;
-  font-weight: 600;
-  color: var(--ac-fg);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.25;
-  font-family: var(--ac-mono);
-}
-.ac-stat-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  background: var(--ac-accent-bg);
-  color: var(--ac-accent-text);
-  display: grid;
-  place-items: center;
-  font-size: 18px;
-}
-
-/* ============================================================
    Utilities
    ============================================================ */
-
-/* 等宽数字 */
 .ac-mono {
   font-family: var(--ac-mono);
   font-variant-numeric: tabular-nums;
 }
 
-/* 文字层级 */
+.ac-display {
+  font-family: var(--ac-display);
+  letter-spacing: -0.02em;
+}
+
 .ac-text-display {
+  font-family: var(--ac-display);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ac-fg);
   letter-spacing: -0.02em;
 }
@@ -379,10 +363,9 @@ body {
   color: var(--ac-fg-faint);
 }
 
-/* 分割线 */
 .ac-divider {
   height: 1px;
-  background: var(--ac-border);
+  background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.18), transparent);
   border: none;
   margin: 0;
 }
@@ -398,7 +381,7 @@ body {
 .ac-empty-icon {
   width: 52px;
   height: 52px;
-  border-radius: 12px;
+  border-radius: var(--ac-radius-sm);
   background: var(--ac-muted-bg);
   border: 1px solid var(--ac-border);
   display: grid;
@@ -419,7 +402,6 @@ body {
   max-width: 280px;
 }
 
-/* Loading spinner 容器 */
 .ac-loading {
   display: flex;
   justify-content: center;
@@ -434,5 +416,6 @@ body {
   :root {
     --ac-page-padding: 16px;
     --ac-card-padding: 16px;
+    --ac-card-gap: 16px;
   }
 }

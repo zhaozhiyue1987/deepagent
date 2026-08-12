@@ -184,7 +184,7 @@ const Chat: React.FC = () => {
             padding: '10px 14px',
             borderRadius: 6,
             background: 'var(--ac-accent-bg)',
-            border: '1px solid rgba(34, 166, 126, 0.15)',
+            border: '1px solid rgba(59, 130, 246, 0.15)',
             fontSize: 13,
             lineHeight: 1.6,
           }}>
