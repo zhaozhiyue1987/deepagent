@@ -222,17 +222,6 @@ if _STATIC_DIR and os.path.isdir(_STATIC_DIR):
     if os.path.isdir(assets_dir):
         app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
-    # SPA 路由回退：所有非 API 请求返回 index.html
-    @app.get("/{full_path:path}")
-    async def serve_spa(full_path: str):
-        # 不拦截 /v1、/health、/mcp 等 API 路径
-        if full_path.startswith(("v1/", "health", "mcp")) or full_path == "":
-            pass
-        file_path = os.path.join(_STATIC_DIR, full_path)
-        if full_path and os.path.isfile(file_path):
-            return FileResponse(file_path)
-        return FileResponse(os.path.join(_STATIC_DIR, "index.html"))
-
 
 # ============================================
 # System Configuration APIs
@@ -1208,6 +1197,21 @@ async def mcp_endpoint(request: MCPRequest, http_request: Request):
                 "message": f"Method {request.method} not found"
             }
         }
+
+
+# ============================================
+# SPA 路由回退（必须放在所有 API 路由之后）
+# 所有非 API 的 GET 请求返回 index.html，让前端路由处理
+# ============================================
+if _STATIC_DIR and os.path.isdir(_STATIC_DIR):
+    from fastapi.responses import FileResponse as _FileResponse
+
+    @app.get("/{full_path:path}")
+    async def serve_spa(full_path: str):
+        file_path = os.path.join(_STATIC_DIR, full_path)
+        if full_path and os.path.isfile(file_path):
+            return _FileResponse(file_path)
+        return _FileResponse(os.path.join(_STATIC_DIR, "index.html"))
 
 
 if __name__ == "__main__":
