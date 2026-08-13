@@ -186,15 +186,18 @@ class MCPServerManager:
         if not base_url:
             raise ValueError(f"MCP server {server_id} has no base_url")
 
-        # Use a plain httpx client for MCP transport. The MCP gateway currently
-        # returns 502 when traceparent/X-Agent-* headers are injected into the
-        # SSE stream, so we avoid TraceInjectingAsyncClient here.
-        async with httpx.AsyncClient(proxy=None, timeout=server.timeout) as client:
+        # 使用 TraceInjectingAsyncClient 注入 W3C traceparent + X-Agent-* 头，
+        # 使网关侧模型调用与 MCP 调用归并到同一条 trace。
+        async with TraceInjectingAsyncClient(proxy=None, timeout=server.timeout) as client:
             headers = {
                 "Content-Type": "application/json",
                 "Accept": "application/json, text/event-stream",
             }
             headers.update(server.headers)
+
+            # 显式注入 traceparent，确保即使无 active span 也能传播上下文
+            from deepagents.otel_config import inject_trace_and_business_headers
+            inject_trace_and_business_headers(headers)
 
             if transport == "sse":
                 # SSE MCP transport: GET stream to obtain POST endpoint, then
