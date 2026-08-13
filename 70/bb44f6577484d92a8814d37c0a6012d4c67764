@@ -1,0 +1,37 @@
+frontend-react/src/api/skills.ts
+  s_9eef8815a1efc6::t_e6dc3c21e5c14d 71-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.2",
+  "base_commit_sha": "70bb44f6577484d92a8814d37c0a6012d4c67764",
+  "prompts": {},
+  "humans": {
+    "h_08d6bd03f07cad": {
+      "author": "zhaozhiyue1987 <128685448+zhaozhiyue1987@users.noreply.github.com>"
+    }
+  },
+  "sessions": {
+    "s_9eef8815a1efc6": {
+      "agent_id": {
+        "tool": "trae",
+        "id": "6a717df17d38df14e077451a",
+        "model": "glm-5.2"
+      },
+      "human_author": "zhaozhiyue1987 <128685448+zhaozhiyue1987@users.noreply.github.com>",
+      "custom_attributes": {
+        "tool_use_id": "6a7d58ee771131e72bc3babf",
+        "tool_id": "icube:applyChatSnapshotPatch",
+        "runtime_client": "trae-tob-git-ai",
+        "operation_id": "6a7d58ee771131e72bc3babf",
+        "external_session_id": "6a717df17d38df14e077451a",
+        "source_scene": "agent",
+        "client_type": "ide",
+        "dedupe_key": "6a717df17d38df14e077451a:6a7d58ee771131e72bc3babf:afterEdit:f3be9e5a",
+        "tool_type": "builtin",
+        "session_id": "6a717df17d38df14e077451a",
+        "edit_kind": "file_edit"
+      }
+    }
+  }
+}
