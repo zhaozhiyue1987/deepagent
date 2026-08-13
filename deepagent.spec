@@ -28,7 +28,7 @@ INITIAL_DATA = os.path.join(PROJECT_ROOT, 'deepagents', 'initial_data')
 
 # 收集实际存在的数据文件，避免 PyInstaller 因文件缺失而失败
 _data_files = []
-for _name in ('apps.json', 'mcp_servers.json'):
+for _name in ('apps.json', 'mcp_servers.json', 'config.json'):
     _p = os.path.join(INITIAL_DATA, _name)
     if os.path.isfile(_p):
         _data_files.append((_p, 'data'))

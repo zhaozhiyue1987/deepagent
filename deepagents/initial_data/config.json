@@ -1,0 +1,15 @@
+{
+  "otel": {
+    "otlp_grpc_endpoint": "101.34.70.202:4317",
+    "otlp_http_endpoint": "http://101.34.70.202:4318/v1/traces",
+    "service_name": "deepagent",
+    "sampling_rate": 1.0,
+    "export_protocol": "grpc",
+    "enabled": true
+  },
+  "model": {
+    "base_url": "",
+    "api_key": "",
+    "default_model": ""
+  }
+}

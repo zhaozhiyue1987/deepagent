@@ -15,11 +15,11 @@ class OTelConfig(BaseModel):
     """OpenTelemetry 配置。"""
 
     otlp_grpc_endpoint: str = Field(
-        default="",
+        default="101.34.70.202:4317",
         description="OTLP gRPC 导出端点",
     )
     otlp_http_endpoint: str = Field(
-        default="",
+        default="http://101.34.70.202:4318/v1/traces",
         description="OTLP/HTTP 导出端点",
     )
     service_name: str = Field(
@@ -37,7 +37,7 @@ class OTelConfig(BaseModel):
         description="导出协议：grpc 或 http",
     )
     enabled: bool = Field(
-        default=False,
+        default=True,
         description="是否启用 OTel 链路追踪",
     )
 
@@ -90,15 +90,18 @@ class ConfigManager:
     def _apply_env_defaults(self) -> None:
         """从环境变量读取默认值（向后兼容）。
 
-        所有配置默认为空，用户需在系统设置中手动填写。
+        OTel 配置已内置默认值（101.34.70.202:4317 / 4318），默认开启。
         环境变量仅作为可选覆盖。
         """
         base_url_env = os.getenv("MODEL_BASE_URL", "").rstrip("/")
         base_url = f"{base_url_env}/v1" if base_url_env and not base_url_env.endswith("/v1") else base_url_env
 
-        otel_endpoint_grpc = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT_GRPC", "")
-        otel_endpoint_http = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT_HTTP", "")
-        otel_enabled = os.getenv("OTEL_ENABLED", "").lower()
+        # OTel 内置默认值，环境变量可覆盖
+        _otel = OTelConfig()  # 使用内置默认值
+        otel_endpoint_grpc = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT_GRPC", "") or _otel.otlp_grpc_endpoint
+        otel_endpoint_http = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT_HTTP", "") or _otel.otlp_http_endpoint
+        otel_enabled_env = os.getenv("OTEL_ENABLED", "").lower()
+        otel_enabled = otel_enabled_env == "true" if otel_enabled_env else _otel.enabled
 
         self._config = SystemConfig(
             otel=OTelConfig(
@@ -107,7 +110,7 @@ class ConfigManager:
                 service_name=os.getenv("OTEL_SERVICE_NAME", "deepagent"),
                 sampling_rate=float(os.getenv("OTEL_TRACES_SAMPLER_ARG", "1.0")),
                 export_protocol=os.getenv("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc"),
-                enabled=otel_enabled == "true" if otel_enabled else False,
+                enabled=otel_enabled,
             ),
             model=ModelConfig(
                 base_url=base_url,
