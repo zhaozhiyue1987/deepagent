@@ -294,8 +294,8 @@ async def update_model_config(request: Request):
     if base_url:
         base_url = base_url.strip()
         for scheme in ("http://", "https://"):
-            broken = scheme.replace("://", ":/")
-            if base_url.startswith(broken):
+            broken = scheme.replace("://", ":/")  # "http:/"
+            if base_url.startswith(broken) and not base_url.startswith(scheme):
                 base_url = scheme + base_url[len(broken):]
         base_url = base_url.rstrip("/")
         if not base_url.endswith("/v1"):
