@@ -289,9 +289,14 @@ async def update_model_config(request: Request):
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid JSON body")
 
-    # 自动补充 /v1 后缀
+    # 自动修正 URL 中常见的斜杠缺失（如 http:/ -> http://）
     base_url = body.get("base_url", "")
     if base_url:
+        base_url = base_url.strip()
+        for scheme in ("http://", "https://"):
+            broken = scheme.replace("://", ":/")
+            if base_url.startswith(broken):
+                base_url = scheme + base_url[len(broken):]
         base_url = base_url.rstrip("/")
         if not base_url.endswith("/v1"):
             base_url = f"{base_url}/v1"
