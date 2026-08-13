@@ -38,19 +38,19 @@ function normalizeServer(data: any): MCPServer {
 export const mcpApi = {
   // 创建 MCP 服务
   createServer: async (data: MCPServerCreateRequest): Promise<MCPServer> => {
-    const response = await jsonApi.post('/api/v1/mcp-servers', data);
+    const response = await jsonApi.post('/v1/mcp-servers', data);
     return normalizeServer(response.data);
   },
 
   // 获取 MCP 服务列表
   listServers: async (): Promise<MCPServer[]> => {
-    const response = await jsonApi.get('/api/v1/mcp-servers');
+    const response = await jsonApi.get('/v1/mcp-servers');
     return (response.data?.servers || []).map(normalizeServer);
   },
 
   // 获取 MCP 服务详情
   getServer: async (serverId: string): Promise<MCPServer> => {
-    const response = await jsonApi.get(`/api/v1/mcp-servers/${serverId}`);
+    const response = await jsonApi.get(`/v1/mcp-servers/${serverId}`);
     return normalizeServer(response.data);
   },
 
@@ -59,24 +59,24 @@ export const mcpApi = {
     serverId: string,
     data: MCPServerUpdateRequest,
   ): Promise<MCPServer> => {
-    const response = await jsonApi.put(`/api/v1/mcp-servers/${serverId}`, data);
+    const response = await jsonApi.put(`/v1/mcp-servers/${serverId}`, data);
     return normalizeServer(response.data);
   },
 
   // 删除 MCP 服务
   deleteServer: async (serverId: string): Promise<void> => {
-    await jsonApi.delete(`/api/v1/mcp-servers/${serverId}`);
+    await jsonApi.delete(`/v1/mcp-servers/${serverId}`);
   },
 
   // 刷新 MCP 服务工具列表
   refreshTools: async (serverId: string): Promise<any[]> => {
-    const response = await jsonApi.post(`/api/v1/mcp-servers/${serverId}/tools`, null, { timeout: 120000 });
+    const response = await jsonApi.post(`/v1/mcp-servers/${serverId}/tools`, null, { timeout: 120000 });
     return response.data?.tools || [];
   },
 
   // 通过后端 /mcp JSON-RPC 端点调用工具
   callTool: async (serverId: string, data: MCPToolCallRequest): Promise<any> => {
-    const response = await jsonApi.post('/api/mcp', {
+    const response = await jsonApi.post('/mcp', {
       jsonrpc: '2.0',
       method: 'tools/call',
       params: {
