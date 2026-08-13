@@ -68,8 +68,11 @@ export const skillsApi = {
   upload: async (file: File): Promise<Skill> => {
     const formData = new FormData();
     formData.append('file', file);
-    // 注意：不能手动设置 Content-Type，axios 会为 FormData 自动生成带 boundary 的 multipart 头
-    const response = await api.post('/v1/skills/upload', formData);
+    // 显式清除实例默认的 Content-Type: application/json，
+    // 让浏览器为 FormData 自动生成带 boundary 的 multipart 头
+    const response = await api.post('/v1/skills/upload', formData, {
+      headers: { 'Content-Type': undefined },
+    });
     return mapSkill(response.data);
   },
 };
